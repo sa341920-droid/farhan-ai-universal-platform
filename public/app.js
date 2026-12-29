@@ -1,0 +1,1 @@
+fetch('/api/health').then(r=>r.json()).then(d=>{document.querySelector('#status').textContent=d.ok?'Service reachable · '+d.service:'Service needs setup'}).catch(()=>{document.querySelector('#status').textContent='API not deployed yet · dashboard preview mode'});
