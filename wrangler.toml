@@ -5,7 +5,7 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "farhan-ai-db"
-database_id = "REPLACE_WITH_YOUR_REAL_D1_DATABASE_ID"
+database_id = "86fb19c7-5515-4411-b4f2-69fea31e0676"
 
 [ai]
 binding = "AI"
