@@ -882,3 +882,12 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Extended channel route tests for blank-name rejection and duplicate-account update conflicts.
 - GitHub Actions Run #53202594610 on commit `efa37267f56490d364c4f21831477f80d10f7602` passed: 43 tests, 0 failures; 43 Functions JavaScript files syntax-checked; Channel Manager inline script syntax-checked; clean SQLite migrations passed.
 - Scope limitation: this is API/CI evidence, not authenticated browser interaction testing. Brand edit UI is syntax-checked but not yet covered by browser E2E. Module remains IN PROGRESS pending complete account lifecycle, channel portfolio analytics and provider OAuth.
+
+
+## Channel portfolio summary slice — 2027-01-02
+
+- Added `GET /api/v2/channel-portfolio?workspaceId=...` with active-member tenant isolation and grouped counts from saved channel records.
+- Summary reports total channels, connected/not-connected/pending/error-or-expired counts, platform distribution and saved monetization-status distribution.
+- Added a Channel Manager portfolio summary panel. It explicitly labels results as saved channel-record counts; it does not invent provider analytics, audience growth or revenue.
+- Added `scripts/test-channel-portfolio.mjs` for member aggregate access and non-member denial; wired it into npm validate/test and GitHub Actions.
+- CI for the latest combined UI/API commit is pending; keep portfolio module IN PROGRESS until latest-head Actions passes and browser E2E is added.
