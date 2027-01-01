@@ -129,6 +129,42 @@ try:
     for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
         if not columns(v2, table):
             raise RuntimeError(f"{table} has no columns")
-    print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply twice; {len(creator_tables)} total tables; legacy tables unchanged")
+    # Additive ERP workspace migration backfills each user's old records into a private workspace.
+    v2.execute("INSERT INTO v2_users(id,email,display_name,password_hash,password_salt) VALUES('test-owner-a','a@example.test','Owner A','x','x')")
+    v2.execute("INSERT INTO v2_users(id,email,display_name,password_hash,password_salt) VALUES('test-owner-b','b@example.test','Owner B','x','x')")
+    v2.execute("INSERT INTO v2_products(id,user_id,name,price,stock) VALUES('product-a','test-owner-a','A product',10,2)")
+    v2.execute("INSERT INTO v2_products(id,user_id,name,price,stock) VALUES('product-b','test-owner-b','B product',20,3)")
+    v2.execute("INSERT INTO v2_customers(id,user_id,name) VALUES('customer-a','test-owner-a','A customer')")
+    v2.execute("INSERT INTO v2_orders(id,user_id,customer_id,order_number,total) VALUES('order-a','test-owner-a','customer-a','A-1',10)")
+    v2.execute("INSERT INTO v2_order_items(id,order_id,description,quantity,unit_price,line_total) VALUES('item-a','order-a','A product',1,10,10)")
+    v2.execute("INSERT INTO v2_inventory_movements(id,user_id,product_id,movement_type,quantity) VALUES('movement-a','test-owner-a','product-a','in',1)")
+    v2.execute("INSERT INTO v2_ledger_entries(id,user_id,entry_type,category,amount) VALUES('ledger-a','test-owner-a','income','sale',10)")
+    v2.execute("INSERT INTO v2_social_drafts(id,user_id,platform,caption) VALUES('draft-a','test-owner-a','facebook','Draft A')")
+    v2.execute("INSERT INTO v2_approvals(id,user_id,action_type,payload_json) VALUES('approval-a','test-owner-a','publish','{}')")
+    v2_workspace = (root / "migrations/0007_erp_workspace_scope.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_workspace)
+    expected_workspace_columns = {
+        "v2_products", "v2_customers", "v2_orders", "v2_order_items",
+        "v2_inventory_movements", "v2_ledger_entries", "v2_social_drafts", "v2_approvals"
+    }
+    for table in expected_workspace_columns:
+        if "workspace_id" not in columns(v2, table):
+            raise RuntimeError(f"{table}.workspace_id missing after ERP workspace migration")
+    owner_a_workspace = v2.execute("SELECT id FROM v2_workspaces WHERE owner_user_id='test-owner-a'").fetchone()[0]
+    owner_b_workspace = v2.execute("SELECT id FROM v2_workspaces WHERE owner_user_id='test-owner-b'").fetchone()[0]
+    if owner_a_workspace == owner_b_workspace:
+        raise RuntimeError("Different owners were assigned the same default workspace")
+    if v2.execute("SELECT workspace_id FROM v2_products WHERE id='product-a'").fetchone()[0] != owner_a_workspace:
+        raise RuntimeError("Existing product was not backfilled to its owner's workspace")
+    if v2.execute("SELECT workspace_id FROM v2_order_items WHERE id='item-a'").fetchone()[0] != owner_a_workspace:
+        raise RuntimeError("Existing order item was not backfilled to its order workspace")
+    visible_to_a = v2.execute("SELECT COUNT(*) FROM v2_products WHERE workspace_id=?", (owner_a_workspace,)).fetchone()[0]
+    visible_to_b = v2.execute("SELECT COUNT(*) FROM v2_products WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0]
+    if (visible_to_a, visible_to_b) != (1, 1):
+        raise RuntimeError("Workspace product isolation check failed")
+    if v2.execute("SELECT COUNT(*) FROM v2_workspace_members WHERE user_id='test-owner-a' AND workspace_id=?", (owner_b_workspace,)).fetchone()[0]:
+        raise RuntimeError("Cross-workspace membership was unexpectedly granted")
+    print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
+    print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply; {len(creator_tables)} tables before ERP scope; legacy tables unchanged")
 finally:
     v2.close()
