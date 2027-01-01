@@ -24,7 +24,7 @@ async function invoke({ role = "manager", method = "POST", workspaceId = "worksp
                 }
                 if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
                   assert.deepEqual(args, [workspaceId, "user-1"]);
-                  return { role, status: "active" };
+                  return role ? { role, status: "active" } : null;
                 }
                 throw new Error("Unexpected first() query: " + sql);
               },
