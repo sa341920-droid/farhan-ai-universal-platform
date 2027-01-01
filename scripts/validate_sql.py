@@ -62,7 +62,7 @@ try:
     before = tables(v2)
     v2.executescript(v2_migration)
     after = tables(v2)
-    required_v2 = {"v2_users", "v2_sessions", "v2_login_attempts", "v2_products", "v2_social_drafts", "v2_approvals", "v2_audit_log"}
+    required_v2 = {"v2_users", "v2_sessions", "v2_login_attempts", "v2_products", "v2_social_drafts", "v2_approvals", "v2_audit_log", "v2_customers", "v2_orders", "v2_order_items", "v2_inventory_movements", "v2_ledger_entries"}
     missing_v2 = required_v2 - after
     if missing_v2:
         raise RuntimeError("v2 migration missing tables: " + ", ".join(sorted(missing_v2)))
@@ -70,6 +70,11 @@ try:
         raise RuntimeError("v2 migration is not idempotent")
     if "user_id" not in columns(v2, "v2_products"):
         raise RuntimeError("v2_products owner column missing")
+    for table in ("v2_customers", "v2_orders", "v2_inventory_movements", "v2_ledger_entries"):
+        if "user_id" not in columns(v2, table):
+            raise RuntimeError(f"{table} owner column missing")
+    if "order_id" not in columns(v2, "v2_order_items"):
+        raise RuntimeError("v2_order_items order reference missing")
     print(f"PASS  isolated v2 migration applies twice; {len(after)} total tables; legacy tables unchanged")
 finally:
     v2.close()
