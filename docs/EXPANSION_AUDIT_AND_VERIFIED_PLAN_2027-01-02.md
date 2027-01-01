@@ -99,3 +99,12 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Added route tests for blank-name rejection and duplicate-account conflict.
 - GitHub Actions Run #53202594610 passed on `efa37267f56490d364c4f21831477f80d10f7602`: 43 tests passed, 0 failed; source and inline script syntax checks passed; isolated SQLite migration checks passed.
 - No OAuth connection, external publishing or production operation was enabled. Browser E2E is still outstanding.
+
+
+## Channel portfolio summary slice — 2027-01-02
+
+- Added `GET /api/v2/channel-portfolio?workspaceId=...` with active-member tenant isolation and grouped counts from saved channel records.
+- Summary reports total channels, connected/not-connected/pending/error-or-expired counts, platform distribution and saved monetization-status distribution.
+- Added a Channel Manager portfolio summary panel. It explicitly labels results as saved channel-record counts; it does not invent provider analytics, audience growth or revenue.
+- Added `scripts/test-channel-portfolio.mjs` for member aggregate access and non-member denial; wired it into npm validate/test and GitHub Actions.
+- CI for the latest combined UI/API commit is pending; keep portfolio module IN PROGRESS until latest-head Actions passes and browser E2E is added.
