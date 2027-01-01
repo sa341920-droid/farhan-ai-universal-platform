@@ -164,7 +164,51 @@ try:
         raise RuntimeError("Workspace product isolation check failed")
     if v2.execute("SELECT COUNT(*) FROM v2_workspace_members WHERE user_id='test-owner-a' AND workspace_id=?", (owner_b_workspace,)).fetchone()[0]:
         raise RuntimeError("Cross-workspace membership was unexpectedly granted")
+    # Workspace invitation migration: apply twice and verify constraints, indexes and one-time token behavior.
+    v2_invites = (root / "migrations/0008_workspace_invitations.sql").read_text(encoding="utf-8")
+    before_invites = tables(v2)
+    v2.executescript(v2_invites)
+    after_invites = tables(v2)
+    v2.executescript(v2_invites)
+    if after_invites != tables(v2) or before_invites == after_invites:
+        raise RuntimeError("Workspace invitation migration did not create its table idempotently")
+    invite_columns = columns(v2, "v2_workspace_invitations")
+    required_invite_columns = {"id", "workspace_id", "email", "role", "token_hash", "invited_by", "expires_at", "accepted_at", "created_at"}
+    if not required_invite_columns <= invite_columns:
+        raise RuntimeError("Workspace invitation columns missing: " + ", ".join(sorted(required_invite_columns - invite_columns)))
+    invite_indexes = {row[1] for row in v2.execute("PRAGMA index_list('v2_workspace_invitations')")}
+    if "idx_v2_workspace_invites_pending" not in invite_indexes:
+        raise RuntimeError("Pending workspace invitation index missing")
+    invite_workspace = owner_a_workspace
+    v2.execute(
+        "INSERT INTO v2_workspace_invitations(id,workspace_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,?)",
+        ("invite-a", invite_workspace, "member@example.test", "editor", "a" * 64, "test-owner-a", "2099-01-01T00:00:00.000Z")
+    )
+    duplicate_token_rejected = False
+    try:
+        v2.execute(
+            "INSERT INTO v2_workspace_invitations(id,workspace_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,?)",
+            ("invite-b", invite_workspace, "other@example.test", "viewer", "a" * 64, "test-owner-a", "2099-01-01T00:00:00.000Z")
+        )
+    except sqlite3.IntegrityError:
+        duplicate_token_rejected = True
+    if not duplicate_token_rejected:
+        raise RuntimeError("Workspace invitation token_hash must be unique")
+    invalid_role_rejected = False
+    try:
+        v2.execute(
+            "INSERT INTO v2_workspace_invitations(id,workspace_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,?)",
+            ("invite-invalid", invite_workspace, "bad@example.test", "owner", "b" * 64, "test-owner-a", "2099-01-01T00:00:00.000Z")
+        )
+    except sqlite3.IntegrityError:
+        invalid_role_rejected = True
+    if not invalid_role_rejected:
+        raise RuntimeError("Workspace invitation role CHECK constraint did not reject unsupported role")
+    invite_fk_targets = {row[2] for row in v2.execute("PRAGMA foreign_key_list('v2_workspace_invitations')")}
+    if not {"v2_workspaces", "v2_users"} <= invite_fk_targets:
+        raise RuntimeError("Workspace invitation foreign keys missing")
     print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
+    print("PASS  workspace invitation migration applies twice; required columns, pending index, foreign keys, unique tokens and role constraints verified")
     print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply; {len(creator_tables)} tables before ERP scope; legacy tables unchanged")
 finally:
     v2.close()
