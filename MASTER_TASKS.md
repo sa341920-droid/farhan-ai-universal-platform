@@ -872,3 +872,13 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Scheduling configuration is metadata only: no cron publisher, OAuth token, external post, or provider connection is activated.
 - Added `scripts/test-channel-schedules.mjs` and wired it into npm test/validate and GitHub Actions.
 - API source and route tests are implemented. GitHub Actions Run #53201969817 passed on commit `2416c17a0cb55729aba16fdef3f9da66c07c89b8`: 41 tests passed, 0 failed. This is route-level and clean-schema CI evidence, not browser E2E or live publishing. The channel-manager schedule UI was added in commit `59a3f3710145c944c07d821344b35c56de7aae45`; GitHub Actions Run #53202139767 passed JavaScript syntax, clean migration and all 41 route/security tests. Overall module remains IN PROGRESS because browser E2E and live publisher are not implemented.
+
+
+## Channel and brand editing slice — 2027-01-02
+
+- Added edit controls to `public/channels.html` for existing channel records and workspace brands. The forms reuse the existing authenticated PATCH APIs and support cancel/reset.
+- Channel edits retain provider connection state; the UI and API do not allow users to forge OAuth connection status.
+- Hardened channel PATCH: reject blank names and return HTTP 409 for duplicate external-account conflicts rather than an unhandled server error.
+- Extended channel route tests for blank-name rejection and duplicate-account update conflicts.
+- GitHub Actions Run #53202594610 on commit `efa37267f56490d364c4f21831477f80d10f7602` passed: 43 tests, 0 failures; 43 Functions JavaScript files syntax-checked; Channel Manager inline script syntax-checked; clean SQLite migrations passed.
+- Scope limitation: this is API/CI evidence, not authenticated browser interaction testing. Brand edit UI is syntax-checked but not yet covered by browser E2E. Module remains IN PROGRESS pending complete account lifecycle, channel portfolio analytics and provider OAuth.
