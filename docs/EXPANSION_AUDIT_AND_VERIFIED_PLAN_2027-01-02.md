@@ -162,3 +162,13 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - External publishing remains disabled. These APIs manage drafts, review decisions and internal calendar entries only.
 - Automated evidence: GitHub Actions Run #53205205853 on commit `cbe8c9212ce18c1721bdac4bbe715e75aaa43d8e` passed: 77 tests, 0 failures; v2 API syntax validation and clean SQLite migration validation passed. New creator permission suite covers assigned editor create/submit/schedule, unassigned denial, viewer denial and assigned manager approval.
 - Remaining: authenticated browser E2E, OAuth/provider publishing, channel-level permissions for media assets/comments/inbox/analytics, and real external provider confirmation.
+
+
+## Creator Studio channel-scoped media asset permissions — 2027-01-02
+
+- Added additive migration `0010_creator_asset_channels.sql`: optional `channel_id` foreign key on Creator Studio media metadata and a workspace/channel index. Existing workspace-wide assets remain valid.
+- Updated `/api/v2/creator/assets`: channel-scoped asset registration checks that the channel belongs to the same workspace and requires assigned channel manager/editor permission (or workspace manager). Listing filters assets for channels explicitly assigned to other users.
+- Updated Creator Studio UI to accept an optional Channel ID and display the associated channel. Asset registration remains metadata-only; no file upload/storage backend is claimed.
+- Added six permission tests for assigned editor, unassigned member, viewer, cross-workspace channel rejection, filtered listing and workspace manager legacy registration.
+- GitHub Actions Run #53205653967 on commit `dc1af26abe0c0df65b66fd9e5d5887881dd99a96`: **83 tests passed, 0 failed**; source/package validation, v2 API syntax checks and clean SQLite migration validation passed.
+- Limitations: no actual media upload/storage, malware scanning, transcoding, CDN delivery, OAuth publishing or authenticated browser E2E. Clean SQLite migration validation is not proof of live D1 compatibility. Production remains untouched.
