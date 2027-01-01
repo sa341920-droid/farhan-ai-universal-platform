@@ -85,6 +85,12 @@ try:
     missing_multi = required_multi - expanded
     if missing_multi:
         raise RuntimeError("multi-tenant migration missing tables: " + ", ".join(sorted(missing_multi)))
+    module_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry").fetchone()[0]
+    niche_count = v2.execute("SELECT COUNT(*) FROM v2_niches WHERE is_system=1").fetchone()[0]
+    if module_count != 200:
+        raise RuntimeError(f"expected 200 module registry rows, got {module_count}")
+    if niche_count != 100:
+        raise RuntimeError(f"expected 100 seeded niches, got {niche_count}")
     for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
         if not columns(v2, table):
             raise RuntimeError(f"{table} has no columns")
