@@ -25,6 +25,7 @@ async function token(email, overrides = {}) {
     iss: domain,
     aud: audience,
     exp: Math.floor(Date.now() / 1000) + 300,
+    nbf: Math.floor(Date.now() / 1000) - 5,
     email,
     ...overrides
   }));
