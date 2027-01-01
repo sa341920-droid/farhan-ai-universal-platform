@@ -377,3 +377,6 @@ UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED'
 UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED' WHERE module_key='customer_ledger';
 UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED' WHERE module_key='approval_workflow';
 UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED' WHERE module_key='backup_manager';
+
+-- Do not mark audit viewer, backup restore manager or generic user dashboard implemented before those workflows exist.
+UPDATE v2_module_registry SET status='PLANNED',frontend_status='PLANNED',backend_status='PLANNED',database_status='PLANNED',permission_status='PLANNED',integration_status='BLOCKED' WHERE module_key IN ('user_dashboard','activity_history','audit_log_viewer','backup_manager');
