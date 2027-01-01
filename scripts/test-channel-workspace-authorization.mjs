@@ -6,7 +6,7 @@ import { onRequestGet, onRequestPatch, onRequestPost } from "../functions/api/v2
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
-async function invoke({ role = "manager", method = "POST", workspaceId = "workspace-1", body = {} } = {}) {
+async function invoke({ role = "manager", method = "POST", workspaceId = "workspace-1", body = {}, duplicateOnUpdate = false } = {}) {
   const token = "channel-route-test-session";
   const tokenHash = await hash(token);
   const writes = [];
@@ -38,6 +38,7 @@ async function invoke({ role = "manager", method = "POST", workspaceId = "worksp
               },
               run: async () => {
                 writes.push({ sql, args });
+                if (duplicateOnUpdate && sql.startsWith("UPDATE v2_channels")) throw new Error("UNIQUE constraint failed");
                 return { meta: { changes: 1 } };
               }
             };
@@ -93,4 +94,15 @@ test("clients cannot forge a connected channel status", async () => {
   const { response, writes } = await invoke({ role: "manager", method: "PATCH", body: { connection_status: "connected" } });
   assert.equal(response.status, 403);
   assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), false);
+});
+
+test("channel metadata update rejects an empty channel name", async () => {
+  const { response, writes } = await invoke({ role: "manager", method: "PATCH", body: { name: "   " } });
+  assert.equal(response.status, 400);
+  assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), false);
+});
+
+test("duplicate external account on channel update returns conflict", async () => {
+  const { response } = await invoke({ role: "manager", method: "PATCH", body: { external_account_id: "duplicate-account" }, duplicateOnUpdate: true });
+  assert.equal(response.status, 409);
 });
