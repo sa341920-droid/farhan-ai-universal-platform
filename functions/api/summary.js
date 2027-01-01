@@ -1,32 +1,41 @@
 import { json } from "../_shared.js";
 
-const schema = [
-  "CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT 'New conversation', language TEXT NOT NULL DEFAULT 'en', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, provider TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE)",
-  "CREATE TABLE IF NOT EXISTS memory_items (id TEXT PRIMARY KEY, category TEXT NOT NULL DEFAULT 'general', content TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'open', priority TEXT NOT NULL DEFAULT 'normal', due_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '', email TEXT DEFAULT '', notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, customer_id TEXT, title TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', payment_status TEXT NOT NULL DEFAULT 'unverified', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(customer_id) REFERENCES customers(id))",
-  "CREATE TABLE IF NOT EXISTS ledger (id TEXT PRIMARY KEY, entry_type TEXT NOT NULL CHECK(entry_type IN ('income','expense')), amount REAL NOT NULL CHECK(amount >= 0), description TEXT NOT NULL, reference_id TEXT, verified INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS diagnostic_events (id TEXT PRIMARY KEY, level TEXT NOT NULL, component TEXT NOT NULL, message TEXT NOT NULL, resolved INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS automation_jobs (id TEXT PRIMARY KEY, name TEXT NOT NULL, cadence TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, last_run TEXT, next_run TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, actor TEXT NOT NULL DEFAULT 'system', action TEXT NOT NULL, target TEXT, details TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id)",
-  "CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status)",
-  "CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)",
-  "CREATE INDEX IF NOT EXISTS idx_ledger_created ON ledger(created_at)"
-];
+const requiredColumns = {
+  tasks: ["id", "title", "description", "status", "priority", "due_at", "created_at", "updated_at"],
+  customers: ["id", "name", "phone", "email", "notes", "created_at"],
+  orders: ["id", "customer_id", "title", "amount", "status", "payment_status", "created_at"],
+  memory_items: ["id", "category", "content", "approved", "created_at"],
+  diagnostic_events: ["id", "level", "component", "message", "resolved", "created_at"],
+  ledger: ["id", "entry_type", "amount", "description", "reference_id", "verified", "created_at"]
+};
+
+async function inspectSchema(db) {
+  const problems = [];
+  for (const [table, expected] of Object.entries(requiredColumns)) {
+    const rows = await db.prepare("PRAGMA table_info('" + table + "')").all();
+    const actual = new Set((rows.results || []).map(row => row.name));
+    if (!actual.size) problems.push({ table, missingTable: true, missingColumns: expected });
+    else {
+      const missing = expected.filter(column => !actual.has(column));
+      if (missing.length) problems.push({ table, missingTable: false, missingColumns: missing });
+    }
+  }
+  return problems;
+}
 
 export async function onRequestGet({ env }) {
-  if (!env.DB) {
-    return json({ error: "D1 binding DB is not configured", setupRequired: true }, 503);
-  }
+  if (!env.DB) return json({ error: "D1 binding DB is not configured.", code: "D1_NOT_CONFIGURED" }, 503);
 
   try {
-    // Idempotent bootstrap copied from migrations/0001_initial.sql.
-    // CREATE IF NOT EXISTS preserves all existing tables and rows.
-    for (const statement of schema) {
-      await env.DB.prepare(statement).run();
+    // Read-only schema inspection. This endpoint must never create or alter Production tables.
+    const schemaProblems = await inspectSchema(env.DB);
+    if (schemaProblems.length) {
+      return json({
+        error: "The connected D1 database does not match the application schema. No database changes were made.",
+        code: "D1_SCHEMA_INCOMPATIBLE",
+        schemaProblems,
+        setupRequired: true
+      }, 503);
     }
 
     const queries = [
@@ -36,7 +45,6 @@ export async function onRequestGet({ env }) {
       ["memory", "SELECT COUNT(*) AS n FROM memory_items"],
       ["diagnostics", "SELECT COUNT(*) AS n FROM diagnostic_events WHERE resolved=0"]
     ];
-
     const out = {};
     for (const [key, sql] of queries) {
       const row = await env.DB.prepare(sql).first();
@@ -51,12 +59,13 @@ export async function onRequestGet({ env }) {
     out.verifiedExpense = money?.expense ?? 0;
     out.verifiedNet = out.verifiedIncome - out.verifiedExpense;
     out.database = "connected";
-    out.schema = "ready";
-    out.migration = "0001_initial.sql applied idempotently";
+    out.schema = "compatible";
+    out.migration = "read-only schema validation; no migration executed";
     return json(out);
   } catch (error) {
     return json({
-      error: "D1 schema bootstrap or summary query failed.",
+      error: "D1 schema inspection or summary query failed. No schema migration was attempted.",
+      code: "D1_SUMMARY_FAILED",
       detail: String(error?.message || error),
       setupRequired: true
     }, 503);
