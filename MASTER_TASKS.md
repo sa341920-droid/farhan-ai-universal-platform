@@ -912,3 +912,15 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Channel portfolio endpoint/UI verification remains: Run #53202785178 passed on commit `df0558e673918ea20a6a20343669db54a428e807`, 45 tests passed, 0 failed; the portfolio route's workspace-member and non-member isolation tests passed.
 - Channel and brand editing slice verified by Run #53202594610: 43 tests passed, 0 failed.
 - Browser E2E, provider OAuth, live publishing and actual third-party analytics remain unimplemented/blocked.
+
+
+## Per-channel team assignment and visibility slice — 2027-01-02
+
+- Added additive migration `0009_channel_assignments.sql` with workspace/channel/user foreign keys, unique channel-user assignment, role CHECK constraint and user lookup index.
+- Added `GET/POST/PATCH/DELETE /api/v2/channel-assignments`. Only workspace owner/admin/manager can create, change or remove assignments. Target users must be active members of the same workspace; channel must belong to that workspace. Actions are audited.
+- Added channel-specific roles: manager, editor, viewer. Assigned manager/editor can update channel metadata; viewer cannot. OAuth connection status remains protected and cannot be client-forged.
+- Channel listing now hides a channel from non-manager workspace members when that channel has explicit assignments for other users. Unassigned channels retain the previous workspace-member visibility for backward compatibility. Workspace owner/admin/manager retain full visibility.
+- Added Channel Manager UI to assign active team members, change channel roles and remove assignments.
+- Added route tests for assignment lifecycle, workspace isolation, assigned editor/viewer write permissions, and channel list visibility.
+- GitHub Actions Run #53203829038 on commit `5319400f396ba37a799b264e2bf6bc244d52f2e5` passed: 60 tests, 0 failures; API syntax checks and clean SQLite migration validation passed.
+- Limitations: channel roles currently govern channel metadata and list visibility; they do not yet govern every future Creator Studio asset, comments, messages, publishing or analytics workflow. No OAuth or publishing integration is enabled.
