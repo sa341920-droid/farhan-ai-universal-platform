@@ -324,6 +324,38 @@ try:
     project_module = v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='client_project_manager'").fetchone()
     if not project_module or project_module[0] != "IMPLEMENTED" or any(value != "IMPLEMENTED" for value in project_module[1:5]) or not project_module[5]:
         raise RuntimeError("Client Project Manager registry status/evidence missing")
+    # Client contracts and support desk migration.
+    operations_migration = (root / "migrations/0014_client_contracts_support.sql").read_text(encoding="utf-8")
+    before_operations = tables(v2)
+    v2.executescript(operations_migration)
+    after_operations = tables(v2)
+    v2.executescript(operations_migration)
+    if before_operations == after_operations or after_operations != tables(v2):
+        raise RuntimeError("Client contracts/support migration missing tables or is not idempotent")
+    if not {"id","workspace_id","client_id","contract_number","title","status","contract_value","currency","created_by"} <= columns(v2,"v2_client_contracts"):
+        raise RuntimeError("Client contract register columns missing")
+    if not {"id","workspace_id","client_id","project_id","subject","status","priority","assigned_to","created_by"} <= columns(v2,"v2_support_tickets"):
+        raise RuntimeError("Support ticket columns missing")
+    v2.execute("INSERT INTO v2_client_contracts(id,workspace_id,client_id,title,created_by) VALUES('contract-a',?,'client-a','Agreement A','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_support_tickets(id,workspace_id,client_id,project_id,subject,created_by) VALUES('ticket-a',?,'client-a','project-a','Support A','test-owner-a')",(owner_a_workspace,))
+    if v2.execute("SELECT COUNT(*) FROM v2_client_contracts WHERE workspace_id=?",(owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Contracts leaked across workspace boundary")
+    if v2.execute("SELECT COUNT(*) FROM v2_support_tickets WHERE workspace_id=?",(owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Support tickets leaked across workspace boundary")
+    for sql_bad,args_bad in [
+      ("INSERT INTO v2_client_contracts(id,workspace_id,client_id,title,created_by) VALUES('contract-bad',?,'client-a','Bad','test-owner-b')",(owner_b_workspace,)),
+      ("INSERT INTO v2_support_tickets(id,workspace_id,client_id,subject,created_by) VALUES('ticket-bad-client',?,'client-a','Bad','test-owner-b')",(owner_b_workspace,)),
+      ("INSERT INTO v2_support_tickets(id,workspace_id,project_id,subject,created_by,assigned_to) VALUES('ticket-bad-assignee',?,'project-a','Bad','test-owner-a','test-owner-b')",(owner_a_workspace,))
+    ]:
+      rejected=False
+      try:v2.execute(sql_bad,args_bad)
+      except sqlite3.IntegrityError:rejected=True
+      if not rejected:raise RuntimeError("Contract/support tenant or assignee constraint failed")
+    for key in ("client_contract_register","customer_support_desk"):
+      row=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key=?",(key,)).fetchone()
+      if not row or row[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in row[1:5]) or not row[5]:
+        raise RuntimeError("Missing implementation evidence for module "+key)
+    print("PASS  client contracts and support desk migrations enforce workspace boundaries, assignee membership and module evidence")
     print("PASS  client project/task migration is additive/idempotent; workspace foreign keys, client isolation, task isolation and status constraints verified")
     print("PASS  client CRM migration is additive/idempotent; workspace isolation, unique email and status constraints verified")
     print("PASS  detailed finance migration is idempotent; workspace/channel links, defaults, amount and currency constraints verified")
