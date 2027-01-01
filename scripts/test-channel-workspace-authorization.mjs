@@ -6,7 +6,7 @@ import { onRequestGet, onRequestPatch, onRequestPost } from "../functions/api/v2
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
-async function invoke({ role = "manager", method = "POST", workspaceId = "workspace-1", body = {}, duplicateOnUpdate = false } = {}) {
+async function invoke({ role = "manager", assignedRole = null, method = "POST", workspaceId = "workspace-1", body = {}, duplicateOnUpdate = false } = {}) {
   const token = "channel-route-test-session";
   const tokenHash = await hash(token);
   const writes = [];
@@ -26,7 +26,7 @@ async function invoke({ role = "manager", method = "POST", workspaceId = "worksp
                   assert.deepEqual(args, ["channel-1"]);
                   return { workspace_id: workspaceId, brand_id: null, niche_id: null };
                 }
-                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
+                if (sql.includes("SELECT role FROM v2_channel_assignments WHERE channel_id=? AND workspace_id=? AND user_id=?")) {\n                  return assignedRole ? { role: assignedRole } : null;\n                }\n                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
                   assert.deepEqual(args, [workspaceId, "user-1"]);
                   return role ? { role, status: "active" } : null;
                 }
@@ -105,4 +105,15 @@ test("channel metadata update rejects an empty channel name", async () => {
 test("duplicate external account on channel update returns conflict", async () => {
   const { response } = await invoke({ role: "manager", method: "PATCH", body: { external_account_id: "duplicate-account" }, duplicateOnUpdate: true });
   assert.equal(response.status, 409);
+});
+
+test("assigned channel editor can update only channel metadata", async () => {
+  const { response, writes } = await invoke({ role: "editor", assignedRole: "editor", method: "PATCH", body: { name: "Editor update" } });
+  assert.equal(response.status, 200);
+  assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), true);
+});
+test("assigned channel viewer cannot update channel metadata", async () => {
+  const { response, writes } = await invoke({ role: "editor", assignedRole: "viewer", method: "PATCH", body: { name: "Viewer update" } });
+  assert.equal(response.status, 403);
+  assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), false);
 });
