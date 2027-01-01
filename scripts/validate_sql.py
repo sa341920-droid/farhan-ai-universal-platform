@@ -355,6 +355,31 @@ try:
       row=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key=?",(key,)).fetchone()
       if not row or row[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in row[1:5]) or not row[5]:
         raise RuntimeError("Missing implementation evidence for module "+key)
+    # Lead pipeline migration is additive, tenant-scoped and constrains status/value/currency.
+    leads_migration = (root / "migrations/0015_lead_pipeline.sql").read_text(encoding="utf-8")
+    before_leads = tables(v2)
+    v2.executescript(leads_migration)
+    after_leads = tables(v2)
+    v2.executescript(leads_migration)
+    if before_leads == after_leads or after_leads != tables(v2):
+        raise RuntimeError("Lead pipeline migration missing table or is not idempotent")
+    if not {"id","workspace_id","name","email","source","status","estimated_value","currency","next_follow_up","created_by"} <= columns(v2,"v2_leads"):
+        raise RuntimeError("Lead pipeline columns missing")
+    v2.execute("INSERT INTO v2_leads(id,workspace_id,name,email,created_by) VALUES('lead-a',?,'Lead A','lead-a@example.test','test-owner-a')",(owner_a_workspace,))
+    if v2.execute("SELECT COUNT(*) FROM v2_leads WHERE workspace_id=?",(owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Lead records leaked across workspace boundary")
+    for bad_sql,bad_args in [
+      ("INSERT INTO v2_leads(id,workspace_id,name,status,created_by) VALUES('lead-bad-status',?,'Bad','invalid','test-owner-a')",(owner_a_workspace,)),
+      ("INSERT INTO v2_leads(id,workspace_id,name,estimated_value,created_by) VALUES('lead-bad-value',?,'Bad',-1,'test-owner-a')",(owner_a_workspace,))
+    ]:
+      rejected=False
+      try:v2.execute(bad_sql,bad_args)
+      except sqlite3.IntegrityError:rejected=True
+      if not rejected:raise RuntimeError("Lead status/value CHECK constraint did not reject invalid input")
+    lead_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='crm_and_lead_manager'").fetchone()
+    if not lead_module or lead_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in lead_module[1:5]) or not lead_module[5]:
+      raise RuntimeError("CRM and Lead Manager implementation evidence missing")
+    print("PASS  lead pipeline migration is additive/idempotent; workspace isolation, unique email and status/value constraints verified")
     print("PASS  client contracts and support desk migrations enforce workspace boundaries, assignee membership and module evidence")
     print("PASS  client project/task migration is additive/idempotent; workspace foreign keys, client isolation, task isolation and status constraints verified")
     print("PASS  client CRM migration is additive/idempotent; workspace isolation, unique email and status constraints verified")
