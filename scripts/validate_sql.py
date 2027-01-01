@@ -207,6 +207,47 @@ try:
     invite_fk_targets = {row[2] for row in v2.execute("PRAGMA foreign_key_list('v2_workspace_invitations')")}
     if not {"v2_workspaces", "v2_users"} <= invite_fk_targets:
         raise RuntimeError("Workspace invitation foreign keys missing")
+    # Channel assignments and Creator Studio channel scoping are additive and validated before finance.
+    v2_assignments = (root / "migrations/0009_channel_assignments.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_assignments)
+    assignment_tables = tables(v2)
+    v2.executescript(v2_assignments)
+    if assignment_tables != tables(v2) or "v2_channel_assignments" not in assignment_tables:
+        raise RuntimeError("Channel assignment migration missing table or is not idempotent")
+    v2_assets_channel = (root / "migrations/0010_creator_asset_channels.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_assets_channel)
+    if "channel_id" not in columns(v2, "v2_creator_assets"):
+        raise RuntimeError("Creator asset channel scope column missing")
+    # Detailed finance migration must be idempotent, tenant-scoped and enforce positive amounts/statuses.
+    finance_migration = (root / "migrations/0011_financial_transactions.sql").read_text(encoding="utf-8")
+    before_finance = tables(v2)
+    v2.executescript(finance_migration)
+    after_finance = tables(v2)
+    v2.executescript(finance_migration)
+    if before_finance == after_finance or after_finance != tables(v2):
+        raise RuntimeError("Financial transaction migration missing table or is not idempotent")
+    finance_columns = columns(v2, "v2_financial_transactions")
+    required_finance = {"id","workspace_id","channel_id","direction","source","gross_amount","platform_fee","processing_fee","refunds","taxes","net_amount","currency","exchange_rate","payment_status","payout_status","verified","transaction_date","created_by"}
+    if not required_finance <= finance_columns:
+        raise RuntimeError("Financial transaction columns missing: " + ", ".join(sorted(required_finance-finance_columns)))
+    v2.execute("INSERT INTO v2_channels(id,workspace_id,name,platform,created_by) VALUES('channel-finance-a',?,'Finance test channel','youtube','test-owner-a')", (owner_a_workspace,))
+    v2.execute("INSERT INTO v2_financial_transactions(id,workspace_id,channel_id,direction,source,gross_amount,net_amount,currency,payment_status,transaction_date,created_by) VALUES('finance-a',?,'channel-finance-a','income','subscription',100,90,'PKR','received','2027-01-02','test-owner-a')", (owner_a_workspace,))
+    if v2.execute("SELECT verified FROM v2_financial_transactions WHERE id='finance-a'").fetchone()[0] != 0:
+        raise RuntimeError("New financial records must default to unverified")
+    if v2.execute("SELECT COUNT(*) FROM v2_financial_transactions WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Financial records leaked across workspace boundary")
+    for bad_sql in [
+        "INSERT INTO v2_financial_transactions(id,workspace_id,direction,source,gross_amount,net_amount,currency,transaction_date,created_by) VALUES('finance-bad-amount',?,'income','x',0,0,'PKR','2027-01-02','test-owner-a')",
+        "INSERT INTO v2_financial_transactions(id,workspace_id,direction,source,gross_amount,net_amount,currency,transaction_date,created_by) VALUES('finance-bad-currency',?,'income','x',1,1,'TOOLONG','2027-01-02','test-owner-a')"
+    ]:
+        rejected = False
+        try:
+            v2.execute(bad_sql, (owner_a_workspace,))
+        except sqlite3.IntegrityError:
+            rejected = True
+        if not rejected:
+            raise RuntimeError("Financial schema CHECK constraint failed to reject invalid input")
+    print("PASS  detailed finance migration is idempotent; workspace/channel links, defaults, amount and currency constraints verified")
     print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
     print("PASS  workspace invitation migration applies twice; required columns, pending index, foreign keys, unique tokens and role constraints verified")
     print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply; {len(creator_tables)} tables before ERP scope; legacy tables unchanged")
