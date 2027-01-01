@@ -4,7 +4,7 @@ async function callExternal(provider, key, prompt) {
   gemini:{url:"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+encodeURIComponent(key),
    make:p=>({contents:[{parts:[{text:p}]}],generationConfig:{maxOutputTokens:2048}}), read:d=>d.candidates?.[0]?.content?.parts?.map(x=>x.text).join("")},
   deepseek:{url:"https://api.deepseek.com/chat/completions",make:p=>({model:"deepseek-chat",messages:[{role:"user",content:p}],max_tokens:2048}),read:d=>d.choices?.[0]?.message?.content},
-  openai:{url:"https://api.openai.com/v1/chat/completions",make:p=>({model:"gpt-4o-mini",messages:[{role:"user",content:p}]}),read:d=>d.choices?.[0]?.message?.content}
+  openai:{url:"https://api.openai.com/v1/chat/completions",make:p=>({model:"gpt-4o-mini",messages:[{role:"user",content:p}],max_tokens:2048}),read:d=>d.choices?.[0]?.message?.content}
  }[provider];
  const headers={"content-type":"application/json"};
  if(provider==="deepseek"||provider==="openai") headers.authorization="Bearer "+key;
