@@ -89,4 +89,4 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Access: active workspace members may list; owner/admin/manager may create or update. Cross-workspace channel IDs are rejected.
 - Validation: IANA timezone, day-of-week, 24-hour time, duplicate slot detection, and bounded schedule size.
 - Every write creates an audit event. The response explicitly states external publishing is disabled.
-- Added automated route tests and included them in package validation and CI. The initial test harness had a syntax error; it was corrected in commit `2416c17a0cb55729aba16fdef3f9da66c07c89b8`. Latest-head CI is pending.
+- Added automated route tests and included them in package validation and CI. The initial test harness syntax error was corrected. GitHub Actions Run #53201969817 passed on commit `2416c17a0cb55729aba16fdef3f9da66c07c89b8`: 41 tests passed, 0 failed. A responsive schedule form/list was then added to `public/channels.html`; its inline script and final branch head still require a fresh CI pass. No external publishing is enabled.
