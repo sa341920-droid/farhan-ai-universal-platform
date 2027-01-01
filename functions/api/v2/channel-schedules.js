@@ -58,7 +58,6 @@ export async function onRequestPatch({request,env}){
   if(Object.hasOwn(b,"schedule")){const schedule=normalizeSchedule(b.schedule);if(!schedule)return fail("Invalid weekly schedule");sets.push("schedule_json=?");values.push(JSON.stringify(schedule))}
   if(Object.hasOwn(b,"enabled")){if(typeof b.enabled!=="boolean")return fail("enabled must be boolean");sets.push("enabled=?");values.push(b.enabled?1:0)}
   if(!sets.length)return fail("No editable schedule fields supplied");
-  sets.push("created_at=created_at");
   values.push(sid,current.workspace_id);
   await env.DB.prepare("UPDATE v2_channel_schedules SET "+sets.join(",")+" WHERE id=? AND workspace_id=?").bind(...values).run();
   await audit(env,auth.user.id,"channel.schedule.update","channel_schedule",sid);
