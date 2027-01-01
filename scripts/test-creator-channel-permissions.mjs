@@ -9,7 +9,7 @@ if(!globalThis.crypto)globalThis.crypto=webcrypto;
 async function invoke(handler,{workspaceRole="editor",assignmentRole=null,method="POST",body={},contentStatus="draft"}={}){
  const token="creator-channel-permission-test",tokenHash=await hash(token),writes=[];
  const env={DB:{
-  prepare(sql){return{bind(...args){return{
+  prepare(sql){return{bind(...args){return{sql,args,
    async first(){
     if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return{id:"user-1",email:"user@example.test",display_name:"User",role:"owner"};
     if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return{role:workspaceRole,status:"active"};
