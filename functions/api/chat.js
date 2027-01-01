@@ -27,7 +27,7 @@ export async function onRequestPost({request,env}) {
   try {
    let answer;
    if(p==="cloudflare") {
-    const r=await env.AI.run("@cf/meta/llama-3.1-8b-instruct",{messages:[{role:"user",content:prompt}]});
+    const r=await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast",{messages:[{role:"user",content:prompt}]});
     answer=r.response||r.result?.response||JSON.stringify(r);
    } else answer=await callExternal(p,env[p.toUpperCase()+"_API_KEY"],prompt);
    return json({ok:true,provider:p,answer,failoverTried:errors});
