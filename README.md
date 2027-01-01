@@ -7,7 +7,7 @@ A free-first Cloudflare Pages + Functions + D1 application foundation for a mult
 - Responsive dashboard with English, Urdu and Roman Urdu language choices.
 - AI provider routing for Cloudflare Workers AI, Gemini, DeepSeek and OpenAI when their bindings/secrets are configured.
 - D1-backed API foundations for conversations, memory, tasks, customers, orders, ledger, diagnostics, audit events and automation schedules.
-- Health, summary, task, customer, order, ledger, memory, diagnostics and chat API routes.
+- Health, summary, task, customer, order, ledger, memory, diagnostics and chat API routes. Health and dashboard summary perform read-only schema checks; they never create or alter Production tables.
 - Cloudflare Access JWT authentication middleware with owner/staff route restrictions (see `SECURITY.md`).
 - GitHub Actions checks for JavaScript syntax, package/configuration, clean SQLite migration execution and Access middleware security tests.
 
