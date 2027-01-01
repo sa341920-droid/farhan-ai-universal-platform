@@ -108,3 +108,13 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Added a Channel Manager portfolio summary panel. It explicitly labels results as saved channel-record counts; it does not invent provider analytics, audience growth or revenue.
 - Added `scripts/test-channel-portfolio.mjs` for member aggregate access and non-member denial; wired it into npm validate/test and GitHub Actions.
 - CI for the latest combined UI/API commit is pending; keep portfolio module IN PROGRESS until latest-head Actions passes and browser E2E is added.
+
+
+## Custom niche lifecycle slice — 2027-01-02
+
+- Added workspace-scoped PATCH and DELETE for user-created niches. System starter niches are immutable.
+- Owner/admin/manager authorization is required. Blank names and duplicate names are rejected.
+- Deletion is safe: a niche still referenced by a channel returns HTTP 409 and instructs the user to reassign channels first.
+- Channel Manager now lists system and workspace custom niches, supports editing/removal of custom niches, and reloads niche options after workspace changes.
+- Added `scripts/test-niche-management.mjs` for manager edit, viewer denial, immutable system niches, in-use delete conflict and successful unused delete.
+- Added the niche route suite to npm validate/test and GitHub Actions. Latest-head CI Run #53202981085 is pending; do not mark niche lifecycle TESTED until it completes successfully.
