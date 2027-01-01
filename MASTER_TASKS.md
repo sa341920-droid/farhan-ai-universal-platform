@@ -534,7 +534,7 @@
 | T483 | Testing & Release | type checks | NOT STARTED |
 | T484 | Testing & Release | JavaScript syntax checks | NOT STARTED |
 | T485 | Testing & Release | unit test suite | NOT STARTED |
-| T486 | Testing & Release | isolated SQLite migration tests | NOT STARTED |
+| T486 | Testing & Release | isolated SQLite migration tests | TESTED |
 | T487 | Testing & Release | API route tests | NOT STARTED |
 | T488 | Testing & Release | authentication tests | NOT STARTED |
 | T489 | Testing & Release | RBAC tests | NOT STARTED |
@@ -848,10 +848,11 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 | 2027-01-02 | GitHub repository/branch/file-tree read access | PASS | GitHub API reads succeeded for repository, branch, PR and tracked tree. |
 | 2027-01-02 | Baseline CI quality gates | PASS | Actions Run #101, commit `e503c330bcfcc35e6d7da8473f3ecd20a931e6a0`; workflow checks only. |
 | 2027-01-02 | Full browser E2E / live OAuth / publishing / payments / WhatsApp / restore | BLOCKED / NOT RUN | No live credentials, provider authorization or release approval established. |
+| 2027-01-02 | Isolated SQLite migration validation through migration 0008 | PASS | Commit `79d6808cc8fb5cd6ebf1f011a1673c0e762c84b3`; Actions Run #108 passed source validation, JS syntax, clean SQLite migrations (including 0008 idempotency, required columns, pending index, FKs, unique token hash and role CHECK), Cloudflare Access/RBAC and workspace-isolation tests. This validates isolated SQLite/schema behavior only, not live Preview D1 or Production. |
 
 ## 11. File change log
 
 - Added: `MASTER_TASKS.md` (this file).
-- No existing source files changed.
+- Updated: `scripts/validate_sql.py` to apply migration 0008 twice and verify invitation schema, pending index, foreign keys, unique token hashes and allowed roles.
 - No existing files deleted.
 - No Production database, deployment, social account, WhatsApp account, payment provider or paid service touched.
