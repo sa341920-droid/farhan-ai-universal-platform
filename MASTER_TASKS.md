@@ -904,3 +904,11 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 
 
 - CI initially found a syntax error in the new niche test harness (not in the application API/UI). Corrected the harness in commit `0e37e369555b9457bf4594d1398a7447f9e9f82a`; latest-head CI rerun is pending. The prior failed run is retained as evidence and is not treated as a pass.
+
+
+## Verification update — 2027-01-02
+
+- Niche lifecycle test harness fix verified by GitHub Actions Run #53203075544 on commit `0e37e369555b9457bf4594d1398a7447f9e9f82a`: 50 tests passed, 0 failed. The test covers manager rename, viewer denial, immutable system niches, safe conflict when a channel uses a niche, and successful removal of an unused custom niche.
+- Channel portfolio endpoint/UI verification remains: Run #53202785178 passed on commit `df0558e673918ea20a6a20343669db54a428e807`, 45 tests passed, 0 failed; the portfolio route's workspace-member and non-member isolation tests passed.
+- Channel and brand editing slice verified by Run #53202594610: 43 tests passed, 0 failed.
+- Browser E2E, provider OAuth, live publishing and actual third-party analytics remain unimplemented/blocked.
