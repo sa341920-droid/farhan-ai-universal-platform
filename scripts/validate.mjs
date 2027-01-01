@@ -1,0 +1,59 @@
+import { readFile, readdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+
+const root = process.cwd();
+const failures = [];
+const pass = message => console.log("PASS  " + message);
+const fail = message => failures.push(message);
+
+async function walk(dir) {
+  const found = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...await walk(full));
+    else if (entry.isFile() && entry.name.endsWith(".js")) found.push(full);
+  }
+  return found;
+}
+
+try {
+  const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+  if (pkg.name !== "farhan-ai-universal-platform") fail("Unexpected package name");
+  else pass("package.json parses and project name matches");
+} catch (error) { fail("package.json invalid: " + error.message); }
+
+try {
+  const wrangler = await readFile(path.join(root, "wrangler.toml"), "utf8");
+  for (const required of ['pages_build_output_dir = "public"', 'binding = "DB"', 'database_name = "farhan-ai-db"', 'binding = "AI"']) {
+    if (!wrangler.includes(required)) fail("wrangler.toml missing: " + required);
+  }
+  if (!failures.some(x => x.includes("wrangler.toml"))) pass("Cloudflare Pages, D1 and Workers AI bindings are declared");
+} catch (error) { fail("wrangler.toml unreadable: " + error.message); }
+
+for (const dir of ["functions", "public"]) {
+  try {
+    const files = await walk(path.join(root, dir));
+    for (const file of files) {
+      const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+      if (result.status !== 0) fail("JavaScript syntax error in " + path.relative(root, file) + ": " + (result.stderr || result.stdout));
+    }
+    pass(`JavaScript syntax checked: ${files.length} files under ${dir}/`);
+  } catch (error) { fail("Could not inspect " + dir + ": " + error.message); }
+}
+
+for (const file of ["migrations/0001_initial.sql", "schema.sql"]) {
+  try {
+    const source = await readFile(path.join(root, file), "utf8");
+    if (!source.trim()) fail(file + " is empty");
+    else pass(file + " exists and is non-empty (SQLite execution is checked separately)");
+  } catch (error) { fail(file + " missing/unreadable: " + error.message); }
+}
+
+if (failures.length) {
+  console.error("\nQUALITY GATE FAILED:");
+  for (const item of failures) console.error("- " + item);
+  process.exitCode = 1;
+} else {
+  console.log("\nAll static source checks passed. This does not prove production security, live D1 compatibility, provider inference or external integrations.");
+}
