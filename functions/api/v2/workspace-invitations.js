@@ -23,3 +23,14 @@ export async function onRequestPost({request,env}){
  await audit(env,auth.user.id,"workspace.invite.create","workspace_invitation",inviteId);
  return json({ok:true,id:inviteId,email,role,expires_at:expires,invite_token:token,delivery:"manual_share_required"},201);
 }
+
+export async function onRequestDelete({request,env}){
+ const auth=await requireUser(request,env);if(auth.response)return auth.response;
+ const access=await requireWorkspace(request,env,auth.user);if(access.response)return access.response;
+ if(!["owner","admin"].includes(access.workspaceRole))return fail("Workspace owner/admin permission required",403);
+ const b=await body(request),inviteId=text(b?.id,80);if(!inviteId)return fail("Invitation ID required");
+ const result=await env.DB.prepare("DELETE FROM v2_workspace_invitations WHERE id=? AND workspace_id=? AND accepted_at IS NULL").bind(inviteId,access.workspaceId).run();
+ if(!result.meta?.changes)return fail("Pending invitation not found",404);
+ await audit(env,auth.user.id,"workspace.invite.revoke","workspace_invitation",inviteId);
+ return json({ok:true,revoked:true});
+}
