@@ -43,7 +43,7 @@ for (const dir of ["functions", "public"]) {
 }
 
 // Parse inline scripts in shipped HTML too; these are not covered by .js file traversal.
-for (const file of ["public/v2.html", "public/channels.html", "public/modules.html", "public/creator-studio.html", "public/creator-approvals.html", "public/creator-calendar.html", "public/finance.html", "public/clients.html", "public/projects.html", "public/client-operations.html", "public/leads.html"]) {
+for (const file of ["public/v2.html", "public/channels.html", "public/modules.html", "public/creator-studio.html", "public/creator-approvals.html", "public/creator-calendar.html", "public/finance.html", "public/clients.html", "public/projects.html", "public/client-operations.html", "public/leads.html", "public/notifications.html"]) {
   try {
     const html = await readFile(path.join(root, file), "utf8");
     const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
