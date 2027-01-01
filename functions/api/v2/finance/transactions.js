@@ -11,10 +11,11 @@ export async function onRequestGet({request,env}){
  const wid=w.workspaceId;
  const [items,totals]=await Promise.all([
   env.DB.prepare("SELECT f.*,c.name AS channel_name FROM v2_financial_transactions f LEFT JOIN v2_channels c ON c.id=f.channel_id WHERE f.workspace_id=? ORDER BY f.transaction_date DESC,f.created_at DESC LIMIT 200").bind(wid).all(),
-  env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN direction='income' AND verified=1 AND payment_status='received' THEN net_amount ELSE 0 END),0) actual_income,COALESCE(SUM(CASE WHEN direction='expense' AND verified=1 AND payment_status='paid' THEN net_amount ELSE 0 END),0) actual_expenses,COALESCE(SUM(CASE WHEN direction='income' AND (verified=0 OR payment_status IN ('estimated','pending')) AND payment_status!='void' THEN net_amount ELSE 0 END),0) expected_income,COALESCE(SUM(CASE WHEN direction='expense' AND (verified=0 OR payment_status IN ('unpaid','pending')) AND payment_status!='void' THEN net_amount ELSE 0 END),0) pending_expenses FROM v2_financial_transactions WHERE workspace_id=?").bind(wid).first()
+  env.DB.prepare("SELECT currency,COALESCE(SUM(CASE WHEN direction='income' AND verified=1 AND payment_status='received' THEN net_amount ELSE 0 END),0) actual_income,COALESCE(SUM(CASE WHEN direction='expense' AND verified=1 AND payment_status='paid' THEN net_amount ELSE 0 END),0) actual_expenses,COALESCE(SUM(CASE WHEN direction='income' AND (verified=0 OR payment_status IN ('estimated','pending')) AND payment_status!='void' THEN net_amount ELSE 0 END),0) expected_income,COALESCE(SUM(CASE WHEN direction='expense' AND (verified=0 OR payment_status IN ('unpaid','pending')) AND payment_status!='void' THEN net_amount ELSE 0 END),0) pending_expenses FROM v2_financial_transactions WHERE workspace_id=? GROUP BY currency ORDER BY currency").bind(wid).all()
  ]);
  const t=totals||{};
- return json({ok:true,workspaceId:wid,items:items.results||[],summary:{actualIncome:Number(t.actual_income||0),actualExpenses:Number(t.actual_expenses||0),actualNet:Number(t.actual_income||0)-Number(t.actual_expenses||0),expectedIncome:Number(t.expected_income||0),pendingExpenses:Number(t.pending_expenses||0),currency:"mixed_by_record"},note:"Only verified received income and verified paid expenses count as actual. Values in different currencies are not combined into a converted total."});
+ const byCurrency=(t.results||[]).map(x=>({currency:x.currency,actualIncome:Number(x.actual_income||0),actualExpenses:Number(x.actual_expenses||0),actualNet:Number(x.actual_income||0)-Number(x.actual_expenses||0),expectedIncome:Number(x.expected_income||0),pendingExpenses:Number(x.pending_expenses||0)}));
+ return json({ok:true,workspaceId:wid,items:items.results||[],summary:{byCurrency},note:"Only verified received income and verified paid expenses count as actual. Currency totals are kept separate; no cross-currency addition is performed."});
 }
 export async function onRequestPost({request,env}){
  const a=await requireUser(request,env);if(a.response)return a.response;
@@ -27,6 +28,8 @@ export async function onRequestPost({request,env}){
  if(refunds>gross)return fail("Refunds cannot exceed gross amount");
  const payment=text(b.payment_status|| (direction==="income"?"pending":"unpaid"),20),payout=text(b.payout_status||(direction==="income"?"pending":"not_applicable"),20);
  if(!paymentStates.has(payment)||!payoutStates.has(payout))return fail("Invalid payment or payout status");
+ if(direction==="income"&&!["estimated","pending","received","refunded","void"].includes(payment))return fail("Invalid income payment status");
+ if(direction==="expense"&&!["pending","unpaid","paid","void"].includes(payment))return fail("Invalid expense payment status");
  if(direction==="expense"&&(platform||processing||refunds||taxes))return fail("For expenses, enter the total cost as gross amount; fees/refunds/taxes fields are reserved for income breakdown");
  const net=direction==="income"?round(gross-platform-processing-refunds-taxes):gross;
  if(net<0)return fail("Fees, refunds and taxes cannot exceed gross income");
@@ -52,7 +55,7 @@ export async function onRequestPatch({request,env}){
   await env.DB.prepare("UPDATE v2_financial_transactions SET verified=0,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(tid,w.workspaceId).run();
  }else if(b.payment_status!==undefined){
   const state=text(b.payment_status,20);if(!paymentStates.has(state))return fail("Invalid payment status");
-  await env.DB.prepare("UPDATE v2_financial_transactions SET payment_status=?,verified=CASE WHEN ? IN ('void','refunded') THEN 0 ELSE verified END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(state,state,tid,w.workspaceId).run();
+  await env.DB.prepare("UPDATE v2_financial_transactions SET payment_status=?,verified=0,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(state,tid,w.workspaceId).run();
  }else return fail("Provide verified or payment_status");
  await audit(env,a.user.id,"finance.transaction.update","financial_transaction",tid);
  return json({ok:true,id:tid});
