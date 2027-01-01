@@ -282,6 +282,49 @@ try:
     module_counts = dict(v2.execute("SELECT status,COUNT(*) FROM v2_module_registry GROUP BY status").fetchall())
     if sum(module_counts.values()) != 200:
         raise RuntimeError("Expected 200 registered modules after Client CRM migration; actual: " + str(module_counts))
+    # Client project/task delivery migration: workspace-scoped foreign keys, assignee membership and status constraints.
+    projects_migration = (root / "migrations/0013_client_projects_tasks.sql").read_text(encoding="utf-8")
+    before_projects = tables(v2)
+    v2.executescript(projects_migration)
+    after_projects = tables(v2)
+    v2.executescript(projects_migration)
+    if before_projects == after_projects or after_projects != tables(v2):
+        raise RuntimeError("Client project/task migration missing tables or is not idempotent")
+    required_project = {"id","workspace_id","client_id","title","status","budget_amount","currency","created_by"}
+    required_task = {"id","workspace_id","project_id","title","status","priority","assigned_to","created_by"}
+    if not required_project <= columns(v2, "v2_client_projects") or not required_task <= columns(v2, "v2_client_project_tasks"):
+        raise RuntimeError("Client project/task schema columns missing")
+    v2.execute("INSERT INTO v2_client_projects(id,workspace_id,client_id,title,created_by) VALUES('project-a',?,'client-a','Project A','test-owner-a')", (owner_a_workspace,))
+    v2.execute("INSERT INTO v2_client_project_tasks(id,workspace_id,project_id,title,created_by) VALUES('task-a',?,'project-a','Task A','test-owner-a')", (owner_a_workspace,))
+    if v2.execute("SELECT COUNT(*) FROM v2_client_projects WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Client projects leaked across workspaces")
+    if v2.execute("SELECT COUNT(*) FROM v2_client_project_tasks WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Client project tasks leaked across workspaces")
+    foreign_client_rejected = False
+    try:
+        v2.execute("INSERT INTO v2_client_projects(id,workspace_id,client_id,title,created_by) VALUES('project-bad-client',?,'client-a','Foreign client project','test-owner-b')", (owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        foreign_client_rejected = True
+    if not foreign_client_rejected:
+        raise RuntimeError("Project trigger did not reject a client from another workspace")
+    foreign_task_rejected = False
+    try:
+        v2.execute("INSERT INTO v2_client_project_tasks(id,workspace_id,project_id,title,created_by) VALUES('task-bad-project',?,'project-a','Foreign project task','test-owner-b')", (owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        foreign_task_rejected = True
+    if not foreign_task_rejected:
+        raise RuntimeError("Composite project/task foreign key did not reject cross-workspace task")
+    invalid_project_rejected = False
+    try:
+        v2.execute("INSERT INTO v2_client_projects(id,workspace_id,client_id,title,status,created_by) VALUES('project-invalid',?,'client-a','Invalid project','unknown','test-owner-a')", (owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_project_rejected = True
+    if not invalid_project_rejected:
+        raise RuntimeError("Project status CHECK constraint did not reject invalid status")
+    project_module = v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='client_project_manager'").fetchone()
+    if not project_module or project_module[0] != "IMPLEMENTED" or any(value != "IMPLEMENTED" for value in project_module[1:5]) or not project_module[5]:
+        raise RuntimeError("Client Project Manager registry status/evidence missing")
+    print("PASS  client project/task migration is additive/idempotent; workspace foreign keys, client isolation, task isolation and status constraints verified")
     print("PASS  client CRM migration is additive/idempotent; workspace isolation, unique email and status constraints verified")
     print("PASS  detailed finance migration is idempotent; workspace/channel links, defaults, amount and currency constraints verified")
     print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
