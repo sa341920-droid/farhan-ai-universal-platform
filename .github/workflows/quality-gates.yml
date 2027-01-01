@@ -28,3 +28,5 @@ jobs:
         run: node scripts/validate.mjs
       - name: Validate SQL migrations on clean SQLite database
         run: python scripts/validate_sql.py
+      - name: Test Cloudflare Access authentication and role enforcement
+        run: node --test scripts/test-access-middleware.mjs
