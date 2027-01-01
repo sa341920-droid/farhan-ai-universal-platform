@@ -46,7 +46,7 @@ async function verifyAccessToken(token, domain, audience) {
   if (!aud.includes(audience)) throw new Error("Access JWT audience mismatch");
   const now = Math.floor(Date.now() / 1000);
   if (!Number.isFinite(claims.exp) || claims.exp <= now) throw new Error("Access JWT has expired");
-  if (claims.nbf && claims.nbf > now + 60) throw new Error("Access JWT is not active yet");
+  if (!Number.isFinite(claims.nbf) || claims.nbf > now + 60) throw new Error("Access JWT is not active yet or has no valid not-before claim");
   if (typeof claims.email !== "string" || !claims.email.includes("@")) throw new Error("Access JWT has no valid email claim");
 
   const keys = await getJwks(domain);
