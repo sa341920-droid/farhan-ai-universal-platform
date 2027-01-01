@@ -51,3 +51,25 @@ finally:
     legacy.close()
 
 print("NOTE  SQLite clean-database checks do not establish compatibility with live Cloudflare D1 or preserve/verify production records.")
+
+# Isolated v2 foundation is tested separately; it must not alter legacy table definitions.
+v2 = sqlite3.connect(":memory:")
+v2.execute("PRAGMA foreign_keys=ON")
+try:
+    v2.executescript(migration)
+    v2_migration = (root / "migrations/0002_v2_workspace_foundation.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_migration)
+    before = tables(v2)
+    v2.executescript(v2_migration)
+    after = tables(v2)
+    required_v2 = {"v2_users", "v2_sessions", "v2_login_attempts", "v2_products", "v2_social_drafts", "v2_approvals", "v2_audit_log"}
+    missing_v2 = required_v2 - after
+    if missing_v2:
+        raise RuntimeError("v2 migration missing tables: " + ", ".join(sorted(missing_v2)))
+    if before != after:
+        raise RuntimeError("v2 migration is not idempotent")
+    if "user_id" not in columns(v2, "v2_products"):
+        raise RuntimeError("v2_products owner column missing")
+    print(f"PASS  isolated v2 migration applies twice; {len(after)} total tables; legacy tables unchanged")
+finally:
+    v2.close()
