@@ -901,3 +901,6 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Channel Manager now lists system and workspace custom niches, supports editing/removal of custom niches, and reloads niche options after workspace changes.
 - Added `scripts/test-niche-management.mjs` for manager edit, viewer denial, immutable system niches, in-use delete conflict and successful unused delete.
 - Added the niche route suite to npm validate/test and GitHub Actions. Latest-head CI Run #53202981085 is pending; do not mark niche lifecycle TESTED until it completes successfully.
+
+
+- CI initially found a syntax error in the new niche test harness (not in the application API/UI). Corrected the harness in commit `0e37e369555b9457bf4594d1398a7447f9e9f82a`; latest-head CI rerun is pending. The prior failed run is retained as evidence and is not treated as a pass.
