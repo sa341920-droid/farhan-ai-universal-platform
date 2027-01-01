@@ -71,3 +71,13 @@ Status vocabulary: PLANNED, IN PROGRESS, IMPLEMENTED, TESTED, BLOCKED, FAILED.
 
 ## 7. Explicit non-claims
 This branch does not make every one of the 200 catalog modules functional. It establishes a real multi-tenant/channel foundation and a traceable phased path. A database table, navigation label, credential-presence flag or draft record is not evidence of a live integration or completed workflow.
+
+## 8. ERP workspace isolation phase — implemented 2027-01-02
+- Added `migrations/0007_erp_workspace_scope.sql`: additive `workspace_id` columns for products, customers, orders, order items, inventory movements, ledger entries, social drafts and approvals. Existing owner data is backfilled into a separate default workspace per user; no legacy tables or rows are deleted.
+- `functions/_v2/shared.js` now resolves an active workspace from the `X-Workspace-Id` header or `workspace_id` query parameter and verifies active membership. If no workspace is selected, the user's first active workspace is used. Viewer memberships are read-only; owner/admin/manager/editor may write.
+- ERP products, customers, orders, inventory, ledger, reports, social drafts, approvals and export-only backup APIs now scope reads and writes to the authorized workspace. Order customer/product references are validated inside that workspace.
+- New owner setup creates a default workspace and owner membership in the same D1 batch.
+- Added `scripts/test-workspace-isolation.mjs` for workspace membership, guessed-ID denial and role checks. Expanded SQL validation to test two separate owners, existing-data backfill and order-item workspace inheritance.
+- GitHub Actions quality gate passed on commit `129b41aada36781f61aba82165adb37d70c321d4`; Cloudflare Pages Preview deployment succeeded at `https://c0072d03.farhan-ai-universal-platform.pages.dev`.
+- Migration 0007 was applied to isolated Preview D1 only. Preview currently reports 0 users and 0 business rows; all 8 workspace columns and 8 new indexes are present, and there are 0 records missing workspace IDs. Production D1 remains untouched.
+- This is an API/schema isolation slice, not full multi-tenant release: browser-based authenticated workflows, staff invitation/membership lifecycle, workspace switcher UI, role matrix across all legacy routes and production release checks remain pending.
