@@ -81,3 +81,12 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - GitHub Actions quality gate passed on commit `129b41aada36781f61aba82165adb37d70c321d4`; Cloudflare Pages Preview deployment succeeded at `https://c0072d03.farhan-ai-universal-platform.pages.dev`.
 - Migration 0007 was applied to isolated Preview D1 only. Preview currently reports 0 users and 0 business rows; all 8 workspace columns and 8 new indexes are present, and there are 0 records missing workspace IDs. Production D1 remains untouched.
 - This is an API/schema isolation slice, not full multi-tenant release: browser-based authenticated workflows, staff invitation/membership lifecycle, workspace switcher UI, role matrix across all legacy routes and production release checks remain pending.
+
+
+## Channel scheduling API slice — 2027-01-02
+
+- Added a dedicated workspace-scoped API for per-channel weekly schedules using the already-existing `v2_channel_schedules` table.
+- Access: active workspace members may list; owner/admin/manager may create or update. Cross-workspace channel IDs are rejected.
+- Validation: IANA timezone, day-of-week, 24-hour time, duplicate slot detection, and bounded schedule size.
+- Every write creates an audit event. The response explicitly states external publishing is disabled.
+- Added automated route tests and included them in package validation and CI. The initial test harness had a syntax error; it was corrected in commit `2416c17a0cb55729aba16fdef3f9da66c07c89b8`. Latest-head CI is pending.
