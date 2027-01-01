@@ -46,7 +46,7 @@ for (const dir of ["functions", "public"]) {
 for (const file of ["public/v2.html", "public/channels.html", "public/modules.html"]) {
   try {
     const html = await readFile(path.join(root, file), "utf8");
-    const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
     for (let i = 0; i < scripts.length; i++) {
       const result = spawnSync(process.execPath, ["--check", "--input-type=module"], { input: scripts[i][1], encoding: "utf8" });
       if (result.status !== 0) fail("Inline JavaScript syntax error in " + file + " script " + (i + 1) + ": " + (result.stderr || result.stdout));
