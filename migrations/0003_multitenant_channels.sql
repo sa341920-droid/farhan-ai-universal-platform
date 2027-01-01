@@ -19,10 +19,13 @@ CREATE TABLE IF NOT EXISTS v2_brands (
  default_language TEXT NOT NULL DEFAULT 'en', country_code TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS v2_niches (
- id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, category_group TEXT NOT NULL DEFAULT 'general',
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, category_group TEXT NOT NULL DEFAULT 'general',
  is_system INTEGER NOT NULL DEFAULT 0 CHECK(is_system IN (0,1)),
+ workspace_id TEXT REFERENCES v2_workspaces(id) ON DELETE CASCADE,
  created_by TEXT REFERENCES v2_users(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_niches_system_name ON v2_niches(name) WHERE is_system=1;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_niches_workspace_name ON v2_niches(workspace_id,name) WHERE workspace_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS v2_channels (
  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES v2_workspaces(id) ON DELETE CASCADE,
  brand_id TEXT REFERENCES v2_brands(id) ON DELETE SET NULL,
