@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { hash } from "../functions/_v2/shared.js";
-import { onRequestGet, onRequestPost } from "../functions/api/v2/channels.js";
+import { onRequestGet, onRequestPatch, onRequestPost } from "../functions/api/v2/channels.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -22,7 +22,7 @@ async function invoke({ role = "manager", method = "POST", workspaceId = "worksp
                   assert.equal(args[0], tokenHash);
                   return { id: "user-1", email: "owner@example.test", display_name: "Owner", role: "owner" };
                 }
-                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
+                if (sql.includes("SELECT workspace_id,brand_id,niche_id FROM v2_channels")) {\n                  assert.deepEqual(args, ["channel-1"]);\n                  return { workspace_id: workspaceId, brand_id: null, niche_id: null };\n                }\n                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
                   assert.deepEqual(args, [workspaceId, "user-1"]);
                   return role ? { role, status: "active" } : null;
                 }
@@ -48,9 +48,9 @@ async function invoke({ role = "manager", method = "POST", workspaceId = "worksp
       "content-type": "application/json",
       cookie: "farhan_v2_session=" + encodeURIComponent(token)
     },
-    ...(method === "POST" ? { body: JSON.stringify({ workspaceId, name: "Test channel", platform: "youtube", ...body }) } : {})
+    ...(method === "POST" || method === "PATCH" ? { body: JSON.stringify(method === "PATCH" ? { id: "channel-1", ...body } : { workspaceId, name: "Test channel", platform: "youtube", ...body }) } : {})
   });
-  const handler = method === "GET" ? onRequestGet : onRequestPost;
+  const handler = method === "GET" ? onRequestGet : method === "PATCH" ? onRequestPatch : onRequestPost;
   const response = await handler({ request, env });
   return { response, writes, reads };
 }
@@ -71,4 +71,22 @@ test("channel listing does not query channel rows for a non-member workspace", a
   const { response, reads } = await invoke({ role: null, method: "GET", workspaceId: "workspace-other" });
   assert.equal(response.status, 403);
   assert.equal(reads.some(sql => sql.includes("FROM v2_channels")), false);
+});
+
+test("channel metadata update is allowed for an active workspace manager", async () => {
+  const { response, writes } = await invoke({ role: "manager", method: "PATCH", body: { name: "Updated channel" } });
+  assert.equal(response.status, 200);
+  assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels SET name=?")), true);
+});
+
+test("viewer cannot update channel metadata", async () => {
+  const { response, writes } = await invoke({ role: "viewer", method: "PATCH", body: { name: "Unauthorized" } });
+  assert.equal(response.status, 403);
+  assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), false);
+});
+
+test("clients cannot forge a connected channel status", async () => {
+  const { response, writes } = await invoke({ role: "manager", method: "PATCH", body: { connection_status: "connected" } });
+  assert.equal(response.status, 403);
+  assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), false);
 });
