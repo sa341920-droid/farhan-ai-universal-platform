@@ -247,6 +247,36 @@ try:
             rejected = True
         if not rejected:
             raise RuntimeError("Financial schema CHECK constraint failed to reject invalid input")
+    # Client CRM migration is additive, workspace-scoped, idempotent and unique within each workspace.
+    clients_migration = (root / "migrations/0012_client_crm.sql").read_text(encoding="utf-8")
+    before_clients = tables(v2)
+    v2.executescript(clients_migration)
+    after_clients = tables(v2)
+    v2.executescript(clients_migration)
+    if before_clients == after_clients or after_clients != tables(v2):
+        raise RuntimeError("Client CRM migration missing table or is not idempotent")
+    client_columns = columns(v2, "v2_clients")
+    required_clients = {"id","workspace_id","client_code","name","business_name","email","phone","country_code","status","notes","created_by","created_at","updated_at"}
+    if not required_clients <= client_columns:
+        raise RuntimeError("Client CRM columns missing: " + ", ".join(sorted(required_clients-client_columns)))
+    v2.execute("INSERT INTO v2_clients(id,workspace_id,name,email,created_by) VALUES('client-a',?,'Client A','a@client.test','test-owner-a')", (owner_a_workspace,))
+    if v2.execute("SELECT COUNT(*) FROM v2_clients WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Client CRM records leaked across workspace boundary")
+    duplicate_client_rejected = False
+    try:
+        v2.execute("INSERT INTO v2_clients(id,workspace_id,name,email,created_by) VALUES('client-a-duplicate',?,'Client A Duplicate','a@client.test','test-owner-a')", (owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_client_rejected = True
+    if not duplicate_client_rejected:
+        raise RuntimeError("Client email uniqueness within workspace was not enforced")
+    invalid_client_status_rejected = False
+    try:
+        v2.execute("INSERT INTO v2_clients(id,workspace_id,name,status,created_by) VALUES('client-invalid',?,'Bad Client','unknown','test-owner-a')", (owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_client_status_rejected = True
+    if not invalid_client_status_rejected:
+        raise RuntimeError("Client CRM status CHECK constraint did not reject invalid status")
+    print("PASS  client CRM migration is additive/idempotent; workspace isolation, unique email and status constraints verified")
     print("PASS  detailed finance migration is idempotent; workspace/channel links, defaults, amount and currency constraints verified")
     print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
     print("PASS  workspace invitation migration applies twice; required columns, pending index, foreign keys, unique tokens and role constraints verified")
