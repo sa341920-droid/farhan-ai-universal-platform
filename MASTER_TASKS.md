@@ -537,7 +537,7 @@
 | T486 | Testing & Release | isolated SQLite migration tests | TESTED |
 | T487 | Testing & Release | API route tests | NOT STARTED |
 | T488 | Testing & Release | authentication tests | NOT STARTED |
-| T489 | Testing & Release | RBAC tests | NOT STARTED |
+| T489 | Testing & Release | RBAC tests | IN PROGRESS |
 | T490 | Testing & Release | sales transaction tests | NOT STARTED |
 | T491 | Testing & Release | inventory tests | NOT STARTED |
 | T492 | Testing & Release | payment reconciliation tests | NOT STARTED |
@@ -552,7 +552,7 @@
 | T501 | Testing & Release | security secret scan | NOT STARTED |
 | T502 | Testing & Release | dependency vulnerability review | NOT STARTED |
 | T503 | Testing & Release | authenticated browser E2E | NOT STARTED |
-| T504 | Testing & Release | tenant isolation adversarial tests | NOT STARTED |
+| T504 | Testing & Release | tenant isolation adversarial tests | IN PROGRESS |
 | T505 | Testing & Release | release evidence report | NOT STARTED |
 
 ## 5. Complete 200-module traceability register
@@ -849,10 +849,13 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 | 2027-01-02 | Baseline CI quality gates | PASS | Actions Run #101, commit `e503c330bcfcc35e6d7da8473f3ecd20a931e6a0`; workflow checks only. |
 | 2027-01-02 | Full browser E2E / live OAuth / publishing / payments / WhatsApp / restore | BLOCKED / NOT RUN | No live credentials, provider authorization or release approval established. |
 | 2027-01-02 | Isolated SQLite migration validation through migration 0008 | PASS | Commit `79d6808cc8fb5cd6ebf1f011a1673c0e762c84b3`; Actions Run #108 passed source validation, JS syntax, clean SQLite migrations (including 0008 idempotency, required columns, pending index, FKs, unique token hash and role CHECK), Cloudflare Access/RBAC and workspace-isolation tests. This validates isolated SQLite/schema behavior only, not live Preview D1 or Production. |
+| 2027-01-02 | Workspace role/membership checks and suspended-brand edit guard | PASS | Commit `c234404cd44c53e42f33f47ff9f2d106a57ef4c9`; Actions Run #111 passed. Tests cover revoked membership, suspended workspace, owner/admin/manager/editor write roles and viewer/unknown-role denial. Brand PATCH now rejects inactive workspace status. Full route-by-route RBAC matrix remains IN PROGRESS. |
 
 ## 11. File change log
 
 - Added: `MASTER_TASKS.md` (this file).
 - Updated: `scripts/validate_sql.py` to apply migration 0008 twice and verify invitation schema, pending index, foreign keys, unique token hashes and allowed roles.
+- Updated: `functions/api/v2/brands.js` to enforce active workspace status on brand updates.
+- Updated: `scripts/test-workspace-isolation.mjs` with revoked/suspended membership and full workspace-role helper matrix tests.
 - No existing files deleted.
 - No Production database, deployment, social account, WhatsApp account, payment provider or paid service touched.
