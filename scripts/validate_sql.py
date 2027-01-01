@@ -91,6 +91,10 @@ try:
         raise RuntimeError(f"expected 200 module registry rows, got {module_count}")
     if niche_count != 100:
         raise RuntimeError(f"expected 100 seeded niches, got {niche_count}")
+    implemented_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry WHERE status='IMPLEMENTED'").fetchone()[0]
+    planned_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry WHERE status='PLANNED'").fetchone()[0]
+    if implemented_count != 9 or planned_count != 191:
+        raise RuntimeError(f"expected 9 implemented and 191 planned modules, got {implemented_count} implemented and {planned_count} planned")
     for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
         if not columns(v2, table):
             raise RuntimeError(f"{table} has no columns")
