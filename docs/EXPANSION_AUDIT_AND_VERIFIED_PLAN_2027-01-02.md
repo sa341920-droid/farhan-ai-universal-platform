@@ -151,3 +151,14 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - External publishing remains disabled; schedules are internal records only.
 - GitHub Actions Run #53204329472 passed on commit `19ca43fd5986afee4ea7ad84889f36cbe4aba0d8`: 68 tests passed, 0 failed; API syntax checks and clean SQLite migration validation passed.
 - Browser-authenticated end-to-end checks and provider publishing remain outstanding. This slice is tested at automated route/authorization level only.
+
+
+## Creator Studio channel-level permissions — 2027-01-02
+
+- Creator content list now scopes explicitly assigned channel records to the requesting member; unassigned and channel-less legacy records remain visible for backward compatibility.
+- Creator content create/update now requires workspace editor access plus assigned channel manager/editor access whenever a channel is selected. Moving content to another channel rechecks that target channel's permission.
+- Content approval submission requires assigned channel manager/editor permission. Approval decisions require workspace owner/admin/manager or the assigned channel manager; an assigned editor cannot approve their own workflow.
+- Creator calendar listing is scoped by channel assignments. Queueing and cancelling calendar entries requires the assigned channel manager/editor (or workspace owner/admin/manager). A content record already tied to another channel cannot be scheduled against a different channel.
+- External publishing remains disabled. These APIs manage drafts, review decisions and internal calendar entries only.
+- Automated evidence: GitHub Actions Run #53205205853 on commit `cbe8c9212ce18c1721bdac4bbe715e75aaa43d8e` passed: 77 tests, 0 failures; v2 API syntax validation and clean SQLite migration validation passed. New creator permission suite covers assigned editor create/submit/schedule, unassigned denial, viewer denial and assigned manager approval.
+- Remaining: authenticated browser E2E, OAuth/provider publishing, channel-level permissions for media assets/comments/inbox/analytics, and real external provider confirmation.
