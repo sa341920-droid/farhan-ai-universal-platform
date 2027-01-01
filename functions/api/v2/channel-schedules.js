@@ -11,7 +11,7 @@ function normalizeSchedule(value){
   for(const item of value){
     if(!item||typeof item!=="object"||Array.isArray(item))return null;
     const day=Number(item.day),time=String(item.time||"");
-    if(!Number.isInteger(day)||day<0||day>6||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))return null;
+    if(!Number.isInteger(day)||day<0||day>6||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return null;
     const key=day+"@"+time;if(seen.has(key))return null;seen.add(key);
     out.push({day,time,enabled:item.enabled!==false});
   }
