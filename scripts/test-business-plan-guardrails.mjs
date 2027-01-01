@@ -19,7 +19,7 @@ test("deterministic plan never invents costs, sales, stock or profit", () => {
   assert.equal(result.budgetCap, 20000);
   assert.equal(result.plannedSpend, 0);
   assert.match(result.answer, /naya cash kharcha: PKR 0/);
-  assert.match(result.answer, /Sales, income ya profit ka forecast nahi diya gaya/);
+  assert.match(result.answer, /Verified records na hone ki wajah se sales, income ya profit ka forecast nahi diya gaya/);
   assert.match(result.answer, /Din 27–30/);
   assert.doesNotMatch(result.answer, /5,000 PKR|3,000 PKR|11,000 PKR/);
 });
