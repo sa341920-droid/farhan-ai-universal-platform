@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS v2_content_calendar_items (
  approved_by TEXT REFERENCES v2_users(id), approved_at TEXT, published_at TEXT, external_post_id TEXT,
  last_error TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL REFERENCES v2_users(id),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- FOREIGN KEY(channel_id,workspace_id) REFERENCES v2_channels(id,workspace_id) ON DELETE SET NULL
+ FOREIGN KEY(channel_id,workspace_id) REFERENCES v2_channels(id,workspace_id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS idx_v2_content_calendar_schedule ON v2_content_calendar_items(workspace_id,status,scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_v2_content_calendar_channel ON v2_content_calendar_items(workspace_id,channel_id,scheduled_at);
