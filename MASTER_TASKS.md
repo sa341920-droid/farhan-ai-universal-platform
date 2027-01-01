@@ -924,3 +924,13 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Added route tests for assignment lifecycle, workspace isolation, assigned editor/viewer write permissions, and channel list visibility.
 - GitHub Actions Run #53203829038 on commit `5319400f396ba37a799b264e2bf6bc244d52f2e5` passed: 60 tests, 0 failures; API syntax checks and clean SQLite migration validation passed.
 - Limitations: channel roles currently govern channel metadata and list visibility; they do not yet govern every future Creator Studio asset, comments, messages, publishing or analytics workflow. No OAuth or publishing integration is enabled.
+
+
+## Latest implementation slice — channel schedule permissions (2027-01-02)
+
+- Channel assignment roles now apply to schedule list/create/update/delete APIs.
+- Workspace owner/admin/manager: full schedule access. Assigned channel manager/editor: write access for assigned channel. Assigned viewer: read-only. Unassigned members: cannot write schedules on explicitly assigned channels.
+- Non-manager schedule list filters explicitly assigned channels to the current user while preserving visibility of legacy unassigned channels.
+- Added audited schedule deletion. No external publishing or cron execution is enabled.
+- Evidence: GitHub Actions Run #53204329472, commit `19ca43fd5986afee4ea7ad84889f36cbe4aba0d8`; 68 tests passed, 0 failed; v2 API syntax checks and clean SQLite migration validation passed.
+- Remaining: authenticated browser E2E, provider OAuth/publishing, and permission enforcement for future content assets, comments, inbox and analytics.
