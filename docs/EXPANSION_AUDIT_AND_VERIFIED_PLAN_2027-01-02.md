@@ -29,17 +29,17 @@ Scope: user-provided multi-channel, multi-account, 200-module, multi-tenant SaaS
 - `GET/POST /api/v2/workspaces`: authenticated workspace listing/creation; creator is assigned owner membership.
 - `GET/POST/PATCH /api/v2/channels`: membership-checked channel records; workspace-scoped listing and manager-authorized writes; duplicate external account guard.
 - `GET/POST /api/v2/niches`: list and add custom niches.
-- `public/channels.html`: responsive workspace/channel manager; linked from the existing v2 dashboard.\n- 100 requested niche categories are seeded and can be extended.\n- 200 requested modules are seeded in `v2_module_registry`; module API and `public/modules.html` expose individual statuses and frontend/backend/database/integration/permission fields. Only a small implemented foundation subset is promoted to IMPLEMENTED; no module is marked TESTED. The API refuses manual TESTED status until evidence-backed release automation exists.
+- `public/channels.html`: responsive workspace/channel manager; linked from the existing v2 dashboard.\n- 100 requested niche categories are seeded and can be extended.\n- 200 requested modules are seeded in `v2_module_registry`; module API and `public/modules.html` expose individual statuses and frontend/backend/database/integration/permission fields. Only 9 foundation modules are promoted to IMPLEMENTED; 191 remain PLANNED. No module is marked TESTED. The API refuses manual TESTED status until evidence-backed release automation exists.
 - `scripts/validate_sql.py`: validates 0003 is additive/idempotent on clean SQLite after 0001 and 0002.
 - Channel creation explicitly leaves provider status `not_connected`; no API credentials or live posting are implied.
 
 ## 4. Current feature status
 Status vocabulary: PLANNED, IN PROGRESS, IMPLEMENTED, TESTED, BLOCKED, FAILED.
 - Existing v2 authentication and owner-scoped ERP foundation: IMPLEMENTED (not end-to-end tested against live Preview here).
-- Multi-tenant schema: IMPLEMENTED in code; migration execution against live Preview remains BLOCKED pending deployment and D1 validation.
+- Multi-tenant schema: IMPLEMENTED in code and applied to isolated Preview D1; live API workflow tests remain pending.
 - Workspace create/list API: IMPLEMENTED in code; runtime test pending.
 - Channel create/list/update API with workspace membership checks: IMPLEMENTED in code; runtime and adversarial tenant-isolation tests pending.
-- Starter niche catalog and custom niche API: IMPLEMENTED in code; runtime test pending.
+- Starter niche catalog (100 seeded niches) and workspace-scoped custom niche API: IMPLEMENTED in code and schema; authenticated runtime test pending.
 - Channel manager UI: IMPLEMENTED in code; browser test pending.
 - OAuth account connection, token refresh/revocation, actual publishing, analytics and inbox: BLOCKED pending official provider apps/scopes/credentials and implementation.
 - Full 200-module suite, multi-agent orchestration, public SaaS subscriptions/billing, marketplace, agency portal, e-commerce, courses, full financial accounting, restore, Android and Windows packaging: PLANNED / IN PROGRESS by phase; not claimed complete.
