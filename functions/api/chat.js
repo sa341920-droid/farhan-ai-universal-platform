@@ -2,9 +2,9 @@ import { json, body, id } from "../_shared.js";
 async function callExternal(provider, key, prompt) {
  const cfg = {
   gemini:{url:"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+encodeURIComponent(key),
-   make:p=>({contents:[{parts:[{text:p}]}]}), read:d=>d.candidates?.[0]?.content?.parts?.map(x=>x.text).join("")},
-  deepseek:{url:"https://api.deepseek.com/chat/completions",make:p=>({model:"deepseek-chat",messages:[{role:"user",content:p}]}),read:d=>d.choices?.[0]?.message?.content},
-  openai:{url:"https://api.openai.com/v1/chat/completions",make:p=>({model:"gpt-4o-mini",messages:[{role:"user",content:p}]}),read:d=>d.choices?.[0]?.message?.content}
+   make:p=>({contents:[{parts:[{text:p}]}],generationConfig:{maxOutputTokens:2048}}), read:d=>d.candidates?.[0]?.content?.parts?.map(x=>x.text).join("")},
+  deepseek:{url:"https://api.deepseek.com/chat/completions",make:p=>({model:"deepseek-chat",messages:[{role:"user",content:p}],max_tokens:2048}),read:d=>d.choices?.[0]?.message?.content},
+  openai:{url:"https://api.openai.com/v1/chat/completions",make:p=>({model:"gpt-4o-mini",messages:[{role:"user",content:p}],max_tokens:2048}),read:d=>d.choices?.[0]?.message?.content}
  }[provider];
  const headers={"content-type":"application/json"};
  if(provider==="deepseek"||provider==="openai") headers.authorization="Bearer "+key;
@@ -27,7 +27,7 @@ export async function onRequestPost({request,env}) {
   try {
    let answer;
    if(p==="cloudflare") {
-    const r=await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast",{messages:[{role:"user",content:prompt}]});
+    const r=await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast",{messages:[{role:"user",content:prompt}],max_tokens:2048});
     answer=r.response||r.result?.response||JSON.stringify(r);
    } else answer=await callExternal(p,env[p.toUpperCase()+"_API_KEY"],prompt);
    return json({ok:true,provider:p,answer,failoverTried:errors});
