@@ -871,4 +871,4 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Weekly schedule entries validate day-of-week, 24-hour time, duplicate slots, and IANA timezone. Changes are audited.
 - Scheduling configuration is metadata only: no cron publisher, OAuth token, external post, or provider connection is activated.
 - Added `scripts/test-channel-schedules.mjs` and wired it into npm test/validate and GitHub Actions.
-- Current implementation status: API source added; automated route test suite added; final CI verification on latest branch head is pending. Do not mark this module TESTED until the latest test run passes.
+- API source and route tests are implemented. GitHub Actions Run #53201969817 passed on commit `2416c17a0cb55729aba16fdef3f9da66c07c89b8`: 41 tests passed, 0 failed. This is route-level and clean-schema CI evidence, not browser E2E or live publishing. The channel-manager schedule UI was added afterward and awaits its own CI verification; overall module remains IN PROGRESS.
