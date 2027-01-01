@@ -29,4 +29,4 @@ jobs:
       - name: Validate SQL migrations on clean SQLite database
         run: python scripts/validate_sql.py
       - name: Test Cloudflare Access authentication and role enforcement
-        run: node --test scripts/test-access-middleware.mjs
+        run: node --test scripts/test-access-middleware.mjs scripts/test-readonly-schema.mjs
