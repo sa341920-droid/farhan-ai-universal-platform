@@ -1,7 +1,7 @@
 import {json} from "../../_v2/shared.js";
 
 const REQUIRED_TABLES = [
-  "v2_users","v2_sessions","v2_products","v2_customers","v2_orders",
+  "v2_users","v2_sessions","v2_login_attempts","v2_products","v2_customers","v2_orders",
   "v2_order_items","v2_inventory_movements","v2_ledger_entries",
   "v2_social_drafts","v2_approvals","v2_audit_log"
 ];
