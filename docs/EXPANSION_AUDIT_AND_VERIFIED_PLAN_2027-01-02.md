@@ -29,7 +29,7 @@ Scope: user-provided multi-channel, multi-account, 200-module, multi-tenant SaaS
 - `GET/POST /api/v2/workspaces`: authenticated workspace listing/creation; creator is assigned owner membership.
 - `GET/POST/PATCH /api/v2/channels`: membership-checked channel records; workspace-scoped listing and manager-authorized writes; duplicate external account guard.
 - `GET/POST /api/v2/niches`: list and add custom niches.
-- `public/channels.html`: responsive workspace/channel manager; linked from the existing v2 dashboard.
+- `public/channels.html`: responsive workspace/channel manager; linked from the existing v2 dashboard.\n- 100 requested niche categories are seeded and can be extended.\n- 200 requested modules are seeded in `v2_module_registry`; module API and `public/modules.html` expose individual statuses and frontend/backend/database/integration/permission fields. Only a small implemented foundation subset is promoted to IMPLEMENTED; no module is marked TESTED. The API refuses manual TESTED status until evidence-backed release automation exists.
 - `scripts/validate_sql.py`: validates 0003 is additive/idempotent on clean SQLite after 0001 and 0002.
 - Channel creation explicitly leaves provider status `not_connected`; no API credentials or live posting are implied.
 
