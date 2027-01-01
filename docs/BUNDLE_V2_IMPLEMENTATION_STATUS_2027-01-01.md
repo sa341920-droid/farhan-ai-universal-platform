@@ -14,6 +14,7 @@ This branch adds an isolated v2 API namespace without replacing existing root ro
 - `functions/api/v2/social/drafts.js`: authenticated social draft creation/listing only; no external posting.
 - `functions/api/v2/approvals.js`: owner-scoped approval queue and owner-only decision endpoint.
 - `functions/api/v2/integrations.js`: credential-presence readiness catalogue; secrets are never returned and no connector is marked live.
+- `public/v2.html`: separate preview UI for owner setup/login, products, social drafts, approvals and integration readiness.
 
 ## Important boundaries
 - Existing production routes, `schema.sql`, root migrations and existing data were not overwritten.
