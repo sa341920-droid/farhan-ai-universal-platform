@@ -117,9 +117,18 @@ try:
     approval_columns = columns(v2, "v2_creator_approvals")
     if not {"workspace_id", "content_id", "requested_by", "reviewed_by", "status", "review_note"} <= approval_columns:
         raise RuntimeError("Creator approval workflow columns missing")
+    v2_calendar = (root / "migrations/0006_creator_calendar.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_calendar)
+    calendar_tables = tables(v2)
+    v2.executescript(v2_calendar)
+    if calendar_tables != tables(v2) or "v2_creator_schedule" not in calendar_tables:
+        raise RuntimeError("Creator calendar migration missing table or is not idempotent")
+    calendar_columns = columns(v2, "v2_creator_schedule")
+    if not {"workspace_id", "content_id", "channel_id", "scheduled_for", "timezone", "status", "created_by"} <= calendar_columns:
+        raise RuntimeError("Creator calendar workflow columns missing")
     for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
         if not columns(v2, table):
             raise RuntimeError(f"{table} has no columns")
-    print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals migrations apply twice; {len(creator_tables)} total tables; legacy tables unchanged")
+    print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply twice; {len(creator_tables)} total tables; legacy tables unchanged")
 finally:
     v2.close()
