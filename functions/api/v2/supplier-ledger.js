@@ -2,7 +2,7 @@ import {json,fail,body,id,text,requireUser,requireWorkspace,audit} from "../../.
 const managers=new Set(["owner","admin","manager"]);
 const types=new Set(["bill","payment","credit_note","debit_adjustment","credit_adjustment"]);
 const states=new Set(["pending","verified","rejected"]);
-const dateOk=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v};
+const dateOk=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v};
 const amount=v=>{const n=Number(v);return Number.isFinite(n)&&n>0&&n<=1e12?Math.round((n+Number.EPSILON)*100)/100:null};
 export async function onRequestGet({request,env}){
  const a=await requireUser(request,env);if(a.response)return a.response;
