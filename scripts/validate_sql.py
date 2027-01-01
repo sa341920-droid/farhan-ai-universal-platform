@@ -276,6 +276,12 @@ try:
         invalid_client_status_rejected = True
     if not invalid_client_status_rejected:
         raise RuntimeError("Client CRM status CHECK constraint did not reject invalid status")
+    module_status = v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='customer_database'").fetchone()
+    if not module_status or module_status[0] != "IMPLEMENTED" or any(value != "IMPLEMENTED" for value in module_status[1:5]) or not module_status[5]:
+        raise RuntimeError("Customer Database module registry status/evidence was not updated by CRM migration")
+    module_counts = dict(v2.execute("SELECT status,COUNT(*) FROM v2_module_registry GROUP BY status").fetchall())
+    if module_counts.get("IMPLEMENTED") != 11 or module_counts.get("PLANNED") != 189:
+        raise RuntimeError("Expected CRM implementation to update module registry to 11 IMPLEMENTED and 189 PLANNED")
     print("PASS  client CRM migration is additive/idempotent; workspace isolation, unique email and status constraints verified")
     print("PASS  detailed finance migration is idempotent; workspace/channel links, defaults, amount and currency constraints verified")
     print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
