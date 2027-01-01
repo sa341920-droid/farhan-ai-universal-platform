@@ -1,0 +1,2 @@
+PRAGMA foreign_keys = ON;
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='IMPLEMENTED',test_evidence='Read-only workspace-scoped business reporting API and date-filtered dashboard; separate verified received income, verified paid expenses, billed invoices, pending affiliate commissions and CRM/project pipeline; scripts/test-business-reports.mjs; migration 0021',updated_at=CURRENT_TIMESTAMP WHERE module_key='business_reports';
