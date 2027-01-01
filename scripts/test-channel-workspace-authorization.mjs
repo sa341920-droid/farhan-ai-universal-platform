@@ -26,7 +26,10 @@ async function invoke({ role = "manager", assignedRole = null, method = "POST", 
                   assert.deepEqual(args, ["channel-1"]);
                   return { workspace_id: workspaceId, brand_id: null, niche_id: null };
                 }
-                if (sql.includes("SELECT role FROM v2_channel_assignments WHERE channel_id=? AND workspace_id=? AND user_id=?")) {\n                  return assignedRole ? { role: assignedRole } : null;\n                }\n                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
+                if (sql.includes("SELECT role FROM v2_channel_assignments WHERE channel_id=? AND workspace_id=? AND user_id=?")) {
+                  return assignedRole ? { role: assignedRole } : null;
+                }
+                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
                   assert.deepEqual(args, [workspaceId, "user-1"]);
                   return role ? { role, status: "active" } : null;
                 }
