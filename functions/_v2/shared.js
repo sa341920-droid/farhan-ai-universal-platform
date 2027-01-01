@@ -9,4 +9,12 @@ export async function passwordHash(password,salt){const key=await crypto.subtle.
 export function sessionCookie(token,maxAge=43200){return `farhan_v2_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`}
 export function readCookie(req){const s=req.headers.get("Cookie")||"";const p=s.split(";").map(x=>x.trim()).find(x=>x.startsWith("farhan_v2_session="));return p?decodeURIComponent(p.slice(18)):""}
 export async function requireUser(req,env){if(!env.DB)return {response:fail("D1 binding DB is missing",503)};const token=readCookie(req);if(!token)return {response:fail("Sign in required",401)};const th=await hash(token);const u=await env.DB.prepare("SELECT u.id,u.email,u.display_name,u.role FROM v2_sessions s JOIN v2_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.status='active'").bind(th,new Date().toISOString()).first();return u?{user:u}:{response:fail("Session expired; sign in again",401)}}
+export async function requireWorkspace(req,env,user){
+ const requested=text(req.headers.get("X-Workspace-Id")||new URL(req.url).searchParams.get("workspace_id"),80);
+ const sql="SELECT w.id,w.name,w.slug,m.role FROM v2_workspace_members m JOIN v2_workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND m.status='active' AND w.status='active'"+(requested?" AND w.id=?":"")+" ORDER BY w.created_at LIMIT 1";
+ const q=env.DB.prepare(sql);const membership=requested?await q.bind(user.id,requested).first():await q.bind(user.id).first();
+ if(!membership)return {response:fail(requested?"Workspace access denied":"No active workspace; create a workspace first",403)};
+ return {workspace:membership,workspaceId:membership.id,workspaceRole:membership.role};
+}
+export function requireWorkspaceWrite(membership){return ["owner","admin","manager","editor"].includes(membership.workspaceRole)?null:fail("Workspace editor permission required",403)}
 export async function audit(env,userId,action,type="",entityId=""){try{await env.DB.prepare("INSERT INTO v2_audit_log(id,user_id,action,entity_type,entity_id) VALUES(?,?,?,?,?)").bind(id(),userId,action,type,entityId).run()}catch{}}
