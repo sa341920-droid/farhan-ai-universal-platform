@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import { hash } from "../functions/_v2/shared.js";
+import { onRequestGet, onRequestPost } from "../functions/api/v2/channels.js";
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+async function invoke({ role = "manager", method = "POST", workspaceId = "workspace-1", body = {} } = {}) {
+  const token = "channel-route-test-session";
+  const tokenHash = await hash(token);
+  const writes = [];
+  const reads = [];
+  const env = {
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              first: async () => {
+                if (sql.includes("FROM v2_sessions s JOIN v2_users u")) {
+                  assert.equal(args[0], tokenHash);
+                  return { id: "user-1", email: "owner@example.test", display_name: "Owner", role: "owner" };
+                }
+                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
+                  assert.deepEqual(args, [workspaceId, "user-1"]);
+                  return { role, status: "active" };
+                }
+                throw new Error("Unexpected first() query: " + sql);
+              },
+              all: async () => {
+                reads.push(sql);
+                return { results: [] };
+              },
+              run: async () => {
+                writes.push({ sql, args });
+                return { meta: { changes: 1 } };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+  const request = new Request("https://platform.example/api/v2/channels" + (method === "GET" ? "?workspaceId=" + workspaceId : ""), {
+    method,
+    headers: {
+      "content-type": "application/json",
+      cookie: "farhan_v2_session=" + encodeURIComponent(token)
+    },
+    ...(method === "POST" ? { body: JSON.stringify({ workspaceId, name: "Test channel", platform: "youtube", ...body }) } : {})
+  });
+  const handler = method === "GET" ? onRequestGet : onRequestPost;
+  const response = await handler({ request, env });
+  return { response, writes, reads };
+}
+
+test("channel creation is allowed for an active workspace manager", async () => {
+  const { response, writes } = await invoke({ role: "manager" });
+  assert.equal(response.status, 201);
+  assert.equal(writes.some(x => x.sql.startsWith("INSERT INTO v2_channels")), true);
+});
+
+test("channel creation is denied for a viewer and performs no write", async () => {
+  const { response, writes } = await invoke({ role: "viewer" });
+  assert.equal(response.status, 403);
+  assert.equal(writes.some(x => x.sql.startsWith("INSERT INTO v2_channels")), false);
+});
+
+test("channel listing does not query channel rows for a non-member workspace", async () => {
+  const { response, reads } = await invoke({ role: null, method: "GET", workspaceId: "workspace-other" });
+  assert.equal(response.status, 403);
+  assert.equal(reads.some(sql => sql.includes("FROM v2_channels")), false);
+});
