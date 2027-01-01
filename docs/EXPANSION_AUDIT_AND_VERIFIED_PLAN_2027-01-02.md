@@ -1,0 +1,73 @@
+# FARHAN AI Universal Platform — expansion audit and verified phased plan
+Date: 2027-01-02
+Target: `main` via reviewable branch `expansion-multichannel-phase1-2027-01-02`
+Scope: user-provided multi-channel, multi-account, 200-module, multi-tenant SaaS and revenue expansion.
+
+## 1. Repository audit (main at merge commit 01b81e5b12e0c2033490caa982788048012ba7ae)
+- Cloudflare Pages + Pages Functions + D1; static app under `public/`, APIs under `functions/api/`.
+- Existing legacy APIs and dashboard remain present. Separate v2 owner workspace includes login/setup, products, customers, orders, inventory, ledger, reports, approvals, social drafts, integration readiness and export-only backup.
+- Existing v2 records are scoped to `v2_users.id`, not to organizations/workspaces. This is owner-scoped foundation, not multi-tenant SaaS.
+- Social module saves drafts only. No OAuth connection, token lifecycle, provider publishing, inbox, analytics or platform webhooks are implemented.
+- AI provider routing exists in the legacy chat API only when provider bindings/secrets are configured; it is not a multi-agent marketplace or guaranteed free AI service.
+- No production-grade subscriptions, payments, affiliate conversion tracking, sponsor workflow, course LMS, marketplace or agency client portal is present.
+- Android APK and Windows EXE packaging are not present.
+- The repository contains a nested archived project tree and ZIP alongside the root app. Root project files are the active Pages project; do not replace them with the nested archive without a verified source comparison.
+- The repo's README and schema blocker document a mismatch between `schema.sql`, `migrations/0001_initial.sql` and existing data expectations. Clean SQLite migration tests are not proof of live D1 compatibility.
+
+## 2. Safety gates
+1. Keep Production D1 untouched. No remote migration or Production deployment in this phase.
+2. All new schema is additive under `v2_*`; no legacy tables or rows are rewritten.
+3. External account records are not treated as OAuth-connected. Connection status can only be changed by a verified provider callback in a future integration.
+4. Do not store provider access tokens in these channel records. Future connectors must use encrypted secret storage and official OAuth scopes.
+5. Publishing, ads spend, payments, refunds, client messages and destructive operations require explicit owner/client authorization and audit history.
+6. No revenue, reach, conversions or monetization are fabricated; pending/unverified amounts must remain separate from received/verified income.
+7. Every phase must pass migration, syntax, authorization, tenant-isolation and workflow tests before status can be raised to TESTED.
+
+## 3. Work added in this branch
+- `migrations/0003_multitenant_channels.sql`: additive workspaces, memberships, brands, niche catalog, channel records, per-channel schedules and module status registry.
+- 100 user-requested starter niches seeded as editable system records.
+- `GET/POST /api/v2/workspaces`: authenticated workspace listing/creation; creator is assigned owner membership.
+- `GET/POST/PATCH /api/v2/channels`: membership-checked channel records; workspace-scoped listing and manager-authorized writes; duplicate external account guard.
+- `GET/POST /api/v2/niches`: list and add custom niches.
+- `public/channels.html`: responsive workspace/channel manager; linked from the existing v2 dashboard.
+- `scripts/validate_sql.py`: validates 0003 is additive/idempotent on clean SQLite after 0001 and 0002.
+- Channel creation explicitly leaves provider status `not_connected`; no API credentials or live posting are implied.
+
+## 4. Current feature status
+Status vocabulary: PLANNED, IN PROGRESS, IMPLEMENTED, TESTED, BLOCKED, FAILED.
+- Existing v2 authentication and owner-scoped ERP foundation: IMPLEMENTED (not end-to-end tested against live Preview here).
+- Multi-tenant schema: IMPLEMENTED in code; migration execution against live Preview remains BLOCKED pending deployment and D1 validation.
+- Workspace create/list API: IMPLEMENTED in code; runtime test pending.
+- Channel create/list/update API with workspace membership checks: IMPLEMENTED in code; runtime and adversarial tenant-isolation tests pending.
+- Starter niche catalog and custom niche API: IMPLEMENTED in code; runtime test pending.
+- Channel manager UI: IMPLEMENTED in code; browser test pending.
+- OAuth account connection, token refresh/revocation, actual publishing, analytics and inbox: BLOCKED pending official provider apps/scopes/credentials and implementation.
+- Full 200-module suite, multi-agent orchestration, public SaaS subscriptions/billing, marketplace, agency portal, e-commerce, courses, full financial accounting, restore, Android and Windows packaging: PLANNED / IN PROGRESS by phase; not claimed complete.
+
+## 5. Phased implementation sequence
+| Phase | Scope | Exit evidence |
+|---|---|---|
+| 1 | Core platform, auth, tenants, workspaces, roles, dashboard | owner/staff auth tests, workspace isolation tests, D1 schema validation |
+| 2 | AI agents, provider catalog/router, usage quotas | provider contract tests, budget/limit tests, secrets never returned |
+| 3 | Multi-channel accounts, brands, niches, schedules | create/list/update, duplicate prevention, membership isolation |
+| 4 | Creator Studio and content production | drafts/assets metadata, rights register, content quality workflow |
+| 5 | OAuth publishing, approvals, analytics, inbox | provider OAuth test accounts, publish confirmation IDs, webhook verification |
+| 6 | CRM, clients, agency services, support | tenant/client isolation, contract/task/invoice workflow tests |
+| 7 | SaaS plans, billing, affiliate, sponsorship, marketplace | payment sandbox + signed webhook + idempotency + payout reconciliation |
+| 8 | E-commerce, courses and digital products | order/payment/refund and access-entitlement tests |
+| 9 | ERP, finance, tax and revenue tracking | ledger reconciliation, verified-only totals, legacy regression |
+| 10 | Automation, security, backups and restore | recovery drill, audit coverage, abuse/rate-limit tests |
+| 11 | Android, Windows, web and tablet packaging | install/start/update tests on target platforms |
+| 12 | Full release and handover | end-to-end test matrix, production backup, owner approval and rollback plan |
+
+## 6. Next execution order
+1. Deploy this branch to an isolated Preview environment only.
+2. Apply migration 0003 to Preview D1 only after confirming Preview binding points to the isolated database.
+3. Run auth, workspace creation, channel CRUD, duplicate-account and cross-workspace denial tests.
+4. Add workspace-aware membership/roles to every existing v2 ERP endpoint before exposing multiple tenants.
+5. Implement brand CRUD and per-channel schedule management.
+6. Expand Creator Studio and publishing through official provider APIs one provider at a time.
+7. Continue the remaining phases; do not deploy Production or migrate Production D1 without explicit owner approval.
+
+## 7. Explicit non-claims
+This branch does not make every one of the 200 catalog modules functional. It establishes a real multi-tenant/channel foundation and a traceable phased path. A database table, navigation label, credential-presence flag or draft record is not evidence of a live integration or completed workflow.
