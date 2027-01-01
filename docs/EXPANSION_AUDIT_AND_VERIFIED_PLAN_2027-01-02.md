@@ -183,3 +183,11 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Added clean-SQLite migration checks for idempotency, required columns, unverified defaults, workspace isolation and invalid amount/currency rejection. Added the Finance page inline script to syntax validation.
 - GitHub Actions Run #179 (commit `0e39b9d18b02d9288c19e0c0d28e88bddcbd11a8`) completed successfully: source/config validation, v2 API syntax validation, SQL migration validation and Access role tests all passed.
 - Status: **IN PROGRESS**. The route and migration have not yet had authenticated browser/API end-to-end tests or live Preview D1 migration verification. No real payment provider, bank reconciliation, tax filing, subscription billing or automatic payout integration is enabled. Production remains untouched.
+
+
+## Finance route regression coverage — 2027-01-02
+
+- Added `scripts/test-finance-transactions.mjs` with route-level checks for income net calculation, expense recording, manager-only writes, workspace/channel isolation, invalid currency and deduction rejection, evidence-backed verification, payment-status verification reset, currency-separated summaries and non-member read denial.
+- Registered the finance suite in both `npm run validate` and `npm test`; the registration is present once in each command.
+- The test suite has been committed to the existing expansion branch. No production deployment or database migration was run for this test-only change.
+- CI evidence for the newest test commit is not yet available in the retrieved GitHub Actions records. Keep this test slice IN PROGRESS until CI executes and passes; do not claim the route tests passed solely because they were added.
