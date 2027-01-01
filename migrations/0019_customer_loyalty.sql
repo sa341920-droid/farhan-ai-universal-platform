@@ -1,4 +1,5 @@
 PRAGMA foreign_keys = ON;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_clients_id_workspace ON v2_clients(id,workspace_id);
 CREATE TABLE IF NOT EXISTS v2_loyalty_accounts (
  id TEXT PRIMARY KEY,
  workspace_id TEXT NOT NULL REFERENCES v2_workspaces(id) ON DELETE CASCADE,
