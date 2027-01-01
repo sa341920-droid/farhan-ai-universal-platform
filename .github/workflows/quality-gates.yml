@@ -26,6 +26,14 @@ jobs:
           python-version: "3.x"
       - name: Validate source, config and package metadata
         run: node scripts/validate.mjs
+      - name: Syntax-check all v2 API and shared JavaScript modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check --input-type=module < "$file"
+          done < <(find functions/_v2 functions/api/v2 -type f -name '*.js' -print0)
       - name: Validate SQL migrations on clean SQLite database
         run: python scripts/validate_sql.py
       - name: Test Cloudflare Access authentication and role enforcement
