@@ -21,3 +21,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_clients_workspace_email
  ON v2_clients(workspace_id,email) WHERE email IS NOT NULL AND email<>'';
 CREATE INDEX IF NOT EXISTS idx_v2_clients_workspace_status
  ON v2_clients(workspace_id,status,created_at DESC);
+
+-- Promote only the customer-record module; lead scoring, client portal and project delivery remain separate work.
+UPDATE v2_module_registry
+SET status='IMPLEMENTED',
+    frontend_status='IMPLEMENTED',
+    backend_status='IMPLEMENTED',
+    database_status='IMPLEMENTED',
+    integration_status='IMPLEMENTED',
+    permission_status='IMPLEMENTED',
+    test_evidence='Client CRM record CRUD UI/API; scripts/test-clients.mjs; migration 0012 workspace uniqueness constraints',
+    updated_at=CURRENT_TIMESTAMP
+WHERE module_key='customer_database';
