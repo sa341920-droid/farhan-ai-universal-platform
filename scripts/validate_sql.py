@@ -75,6 +75,19 @@ try:
             raise RuntimeError(f"{table} owner column missing")
     if "order_id" not in columns(v2, "v2_order_items"):
         raise RuntimeError("v2_order_items order reference missing")
-    print(f"PASS  isolated v2 migration applies twice; {len(after)} total tables; legacy tables unchanged")
+    v2_multi = (root / "migrations/0003_multitenant_channels.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_multi)
+    expanded = tables(v2)
+    v2.executescript(v2_multi)
+    if expanded != tables(v2):
+        raise RuntimeError("multi-tenant migration is not idempotent")
+    required_multi = {"v2_workspaces", "v2_workspace_members", "v2_brands", "v2_niches", "v2_channels", "v2_channel_schedules", "v2_module_registry"}
+    missing_multi = required_multi - expanded
+    if missing_multi:
+        raise RuntimeError("multi-tenant migration missing tables: " + ", ".join(sorted(missing_multi)))
+    for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
+        if not columns(v2, table):
+            raise RuntimeError(f"{table} has no columns")
+    print(f"PASS  isolated v2 + multi-tenant migrations apply twice; {len(expanded)} total tables; legacy tables unchanged")
 finally:
     v2.close()
