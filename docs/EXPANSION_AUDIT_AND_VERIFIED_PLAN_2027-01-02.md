@@ -90,3 +90,12 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Validation: IANA timezone, day-of-week, 24-hour time, duplicate slot detection, and bounded schedule size.
 - Every write creates an audit event. The response explicitly states external publishing is disabled.
 - Added automated route tests and included them in package validation and CI. The initial test harness syntax error was corrected. GitHub Actions Run #53201969817 passed on commit `2416c17a0cb55729aba16fdef3f9da66c07c89b8`: 41 tests passed, 0 failed. A responsive schedule form/list was then added to `public/channels.html`; GitHub Actions Run #53202139767 passed on that implementation commit, including the inline script syntax check and all 41 route/security tests. No external publishing is enabled.
+
+
+## Channel and brand editing slice — 2027-01-02
+
+- Channel Manager now offers edit actions for channel metadata and workspace brand details.
+- Channel PATCH rejects blank names and handles duplicate external-account conflicts as HTTP 409.
+- Added route tests for blank-name rejection and duplicate-account conflict.
+- GitHub Actions Run #53202594610 passed on `efa37267f56490d364c4f21831477f80d10f7602`: 43 tests passed, 0 failed; source and inline script syntax checks passed; isolated SQLite migration checks passed.
+- No OAuth connection, external publishing or production operation was enabled. Browser E2E is still outstanding.
