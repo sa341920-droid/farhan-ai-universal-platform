@@ -141,3 +141,13 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Added route tests for assignment lifecycle, workspace isolation, assigned editor/viewer write permissions, and channel list visibility.
 - GitHub Actions Run #53203829038 on commit `5319400f396ba37a799b264e2bf6bc244d52f2e5` passed: 60 tests, 0 failures; API syntax checks and clean SQLite migration validation passed.
 - Limitations: channel roles currently govern channel metadata and list visibility; they do not yet govern every future Creator Studio asset, comments, messages, publishing or analytics workflow. No OAuth or publishing integration is enabled.
+
+
+## Channel team role enforcement for schedules — 2027-01-02
+
+- Channel schedules now enforce the existing per-channel assignments: workspace owner/admin/manager can manage every schedule; assigned channel manager/editor can create, update and delete schedules for that channel; assigned viewer is read-only; unassigned workspace members cannot manage a channel that has an explicit assignment.
+- Schedule listing for non-workspace-managers includes unassigned channels for backward compatibility and only assigned channels visible to the requesting member. Workspace managers retain portfolio-wide visibility.
+- Added schedule deletion with audit history. Existing IANA timezone, weekly slot validation, duplicate-slot checks and cross-workspace channel checks remain.
+- External publishing remains disabled; schedules are internal records only.
+- GitHub Actions Run #53204329472 passed on commit `19ca43fd5986afee4ea7ad84889f36cbe4aba0d8`: 68 tests passed, 0 failed; API syntax checks and clean SQLite migration validation passed.
+- Browser-authenticated end-to-end checks and provider publishing remain outstanding. This slice is tested at automated route/authorization level only.
