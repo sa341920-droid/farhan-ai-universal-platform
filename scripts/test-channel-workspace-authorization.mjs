@@ -25,7 +25,8 @@ async function invoke({ role = "manager", method = "POST", workspaceId = "worksp
                 if (sql.includes("SELECT workspace_id,brand_id,niche_id FROM v2_channels")) {
                   assert.deepEqual(args, ["channel-1"]);
                   return { workspace_id: workspaceId, brand_id: null, niche_id: null };
-                }\n                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
+                }
+                if (sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w")) {
                   assert.deepEqual(args, [workspaceId, "user-1"]);
                   return role ? { role, status: "active" } : null;
                 }
