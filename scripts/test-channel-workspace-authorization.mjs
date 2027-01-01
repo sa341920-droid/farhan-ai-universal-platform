@@ -6,7 +6,7 @@ import { onRequestGet, onRequestPatch, onRequestPost } from "../functions/api/v2
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
-async function invoke({ role = "manager", assignedRole = null, method = "POST", workspaceId = "workspace-1", body = {}, duplicateOnUpdate = false } = {}) {
+async function invoke({ role = "manager", assignedRole = null, method = "POST", workspaceId = "workspace-1", body = {}, duplicateOnUpdate = false, assignedTo = [] } = {}) {
   const token = "channel-route-test-session";
   const tokenHash = await hash(token);
   const writes = [];
@@ -119,4 +119,23 @@ test("assigned channel viewer cannot update channel metadata", async () => {
   const { response, writes } = await invoke({ role: "editor", assignedRole: "viewer", method: "PATCH", body: { name: "Viewer update" } });
   assert.equal(response.status, 403);
   assert.equal(writes.some(x => x.sql.startsWith("UPDATE v2_channels")), false);
+});
+
+test("assigned channel viewer sees only channels assigned to them", async () => {
+  const { response } = await invoke({ role: "viewer", method: "GET", assignedTo: ["another-user"] });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.items.length, 0);
+});
+test("assigned channel editor can see their assigned channel", async () => {
+  const { response } = await invoke({ role: "editor", method: "GET", assignedTo: ["user-1"] });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.items.length, 1);
+});
+test("unassigned channels remain visible to workspace members for backwards compatibility", async () => {
+  const { response } = await invoke({ role: "viewer", method: "GET" });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.items.length, 1);
 });
