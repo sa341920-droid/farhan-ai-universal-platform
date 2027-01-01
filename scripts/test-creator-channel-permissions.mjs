@@ -24,7 +24,7 @@ async function invoke(handler,{workspaceRole="editor",assignmentRole=null,method
     throw Error("Unexpected first query: "+sql);
    },
    async run(){writes.push({sql,args});return{meta:{changes:1}}}
-  }}}}},
+  }}}},
   async batch(stmts){writes.push(...stmts.map(x=>({sql:x.sql,args:x.args})));return[]}
  }};
  const url="https://platform.example/api/v2/creator/test";
