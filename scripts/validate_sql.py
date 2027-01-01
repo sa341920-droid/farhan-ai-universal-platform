@@ -75,6 +75,181 @@ try:
             raise RuntimeError(f"{table} owner column missing")
     if "order_id" not in columns(v2, "v2_order_items"):
         raise RuntimeError("v2_order_items order reference missing")
-    print(f"PASS  isolated v2 migration applies twice; {len(after)} total tables; legacy tables unchanged")
+    v2_multi = (root / "migrations/0003_multitenant_channels.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_multi)
+    expanded = tables(v2)
+    v2.executescript(v2_multi)
+    if expanded != tables(v2):
+        raise RuntimeError("multi-tenant migration is not idempotent")
+    required_multi = {"v2_workspaces", "v2_workspace_members", "v2_brands", "v2_niches", "v2_channels", "v2_channel_schedules", "v2_module_registry"}
+    missing_multi = required_multi - expanded
+    if missing_multi:
+        raise RuntimeError("multi-tenant migration missing tables: " + ", ".join(sorted(missing_multi)))
+    module_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry").fetchone()[0]
+    niche_count = v2.execute("SELECT COUNT(*) FROM v2_niches WHERE is_system=1").fetchone()[0]
+    if module_count != 200:
+        raise RuntimeError(f"expected 200 module registry rows, got {module_count}")
+    if niche_count != 100:
+        raise RuntimeError(f"expected 100 seeded niches, got {niche_count}")
+    implemented_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry WHERE status='IMPLEMENTED'").fetchone()[0]
+    planned_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry WHERE status='PLANNED'").fetchone()[0]
+    if implemented_count != 10 or planned_count != 190:
+        raise RuntimeError(f"expected 10 implemented and 190 planned modules, got {implemented_count} implemented and {planned_count} planned")
+    v2_creator = (root / "migrations/0004_creator_studio.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_creator)
+    creator_tables = tables(v2)
+    v2.executescript(v2_creator)
+    if creator_tables != tables(v2):
+        raise RuntimeError("Creator Studio migration is not idempotent")
+    required_creator = {"v2_creator_assets", "v2_creator_content", "v2_creator_content_assets"}
+    missing_creator = required_creator - creator_tables
+    if missing_creator:
+        raise RuntimeError("Creator Studio migration missing tables: " + ", ".join(sorted(missing_creator)))
+    for table in required_creator:
+        if "workspace_id" not in columns(v2, table) and table != "v2_creator_content_assets":
+            raise RuntimeError(f"{table} workspace scope missing")
+    v2_approvals = (root / "migrations/0005_creator_approvals.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_approvals)
+    approval_tables = tables(v2)
+    v2.executescript(v2_approvals)
+    if approval_tables != tables(v2) or "v2_creator_approvals" not in approval_tables:
+        raise RuntimeError("Creator approval migration missing table or is not idempotent")
+    approval_columns = columns(v2, "v2_creator_approvals")
+    if not {"workspace_id", "content_id", "requested_by", "reviewed_by", "status", "review_note"} <= approval_columns:
+        raise RuntimeError("Creator approval workflow columns missing")
+    v2_calendar = (root / "migrations/0006_creator_calendar.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_calendar)
+    calendar_tables = tables(v2)
+    v2.executescript(v2_calendar)
+    if calendar_tables != tables(v2) or "v2_creator_schedule" not in calendar_tables:
+        raise RuntimeError("Creator calendar migration missing table or is not idempotent")
+    calendar_columns = columns(v2, "v2_creator_schedule")
+    if not {"workspace_id", "content_id", "channel_id", "scheduled_for", "timezone", "status", "created_by"} <= calendar_columns:
+        raise RuntimeError("Creator calendar workflow columns missing")
+    for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
+        if not columns(v2, table):
+            raise RuntimeError(f"{table} has no columns")
+    # Additive ERP workspace migration backfills each user's old records into a private workspace.
+    v2.execute("INSERT INTO v2_users(id,email,display_name,password_hash,password_salt) VALUES('test-owner-a','a@example.test','Owner A','x','x')")
+    v2.execute("INSERT INTO v2_users(id,email,display_name,password_hash,password_salt) VALUES('test-owner-b','b@example.test','Owner B','x','x')")
+    v2.execute("INSERT INTO v2_products(id,user_id,name,price,stock) VALUES('product-a','test-owner-a','A product',10,2)")
+    v2.execute("INSERT INTO v2_products(id,user_id,name,price,stock) VALUES('product-b','test-owner-b','B product',20,3)")
+    v2.execute("INSERT INTO v2_customers(id,user_id,name) VALUES('customer-a','test-owner-a','A customer')")
+    v2.execute("INSERT INTO v2_orders(id,user_id,customer_id,order_number,total) VALUES('order-a','test-owner-a','customer-a','A-1',10)")
+    v2.execute("INSERT INTO v2_order_items(id,order_id,description,quantity,unit_price,line_total) VALUES('item-a','order-a','A product',1,10,10)")
+    v2.execute("INSERT INTO v2_inventory_movements(id,user_id,product_id,movement_type,quantity) VALUES('movement-a','test-owner-a','product-a','in',1)")
+    v2.execute("INSERT INTO v2_ledger_entries(id,user_id,entry_type,category,amount) VALUES('ledger-a','test-owner-a','income','sale',10)")
+    v2.execute("INSERT INTO v2_social_drafts(id,user_id,platform,caption) VALUES('draft-a','test-owner-a','facebook','Draft A')")
+    v2.execute("INSERT INTO v2_approvals(id,user_id,action_type,payload_json) VALUES('approval-a','test-owner-a','publish','{}')")
+    v2_workspace = (root / "migrations/0007_erp_workspace_scope.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_workspace)
+    expected_workspace_columns = {
+        "v2_products", "v2_customers", "v2_orders", "v2_order_items",
+        "v2_inventory_movements", "v2_ledger_entries", "v2_social_drafts", "v2_approvals"
+    }
+    for table in expected_workspace_columns:
+        if "workspace_id" not in columns(v2, table):
+            raise RuntimeError(f"{table}.workspace_id missing after ERP workspace migration")
+    owner_a_workspace = v2.execute("SELECT id FROM v2_workspaces WHERE owner_user_id='test-owner-a'").fetchone()[0]
+    owner_b_workspace = v2.execute("SELECT id FROM v2_workspaces WHERE owner_user_id='test-owner-b'").fetchone()[0]
+    if owner_a_workspace == owner_b_workspace:
+        raise RuntimeError("Different owners were assigned the same default workspace")
+    if v2.execute("SELECT workspace_id FROM v2_products WHERE id='product-a'").fetchone()[0] != owner_a_workspace:
+        raise RuntimeError("Existing product was not backfilled to its owner's workspace")
+    if v2.execute("SELECT workspace_id FROM v2_order_items WHERE id='item-a'").fetchone()[0] != owner_a_workspace:
+        raise RuntimeError("Existing order item was not backfilled to its order workspace")
+    visible_to_a = v2.execute("SELECT COUNT(*) FROM v2_products WHERE workspace_id=?", (owner_a_workspace,)).fetchone()[0]
+    visible_to_b = v2.execute("SELECT COUNT(*) FROM v2_products WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0]
+    if (visible_to_a, visible_to_b) != (1, 1):
+        raise RuntimeError("Workspace product isolation check failed")
+    if v2.execute("SELECT COUNT(*) FROM v2_workspace_members WHERE user_id='test-owner-a' AND workspace_id=?", (owner_b_workspace,)).fetchone()[0]:
+        raise RuntimeError("Cross-workspace membership was unexpectedly granted")
+    # Workspace invitation migration: apply twice and verify constraints, indexes and one-time token behavior.
+    v2_invites = (root / "migrations/0008_workspace_invitations.sql").read_text(encoding="utf-8")
+    before_invites = tables(v2)
+    v2.executescript(v2_invites)
+    after_invites = tables(v2)
+    v2.executescript(v2_invites)
+    if after_invites != tables(v2) or before_invites == after_invites:
+        raise RuntimeError("Workspace invitation migration did not create its table idempotently")
+    invite_columns = columns(v2, "v2_workspace_invitations")
+    required_invite_columns = {"id", "workspace_id", "email", "role", "token_hash", "invited_by", "expires_at", "accepted_at", "created_at"}
+    if not required_invite_columns <= invite_columns:
+        raise RuntimeError("Workspace invitation columns missing: " + ", ".join(sorted(required_invite_columns - invite_columns)))
+    invite_indexes = {row[1] for row in v2.execute("PRAGMA index_list('v2_workspace_invitations')")}
+    if "idx_v2_workspace_invites_pending" not in invite_indexes:
+        raise RuntimeError("Pending workspace invitation index missing")
+    invite_workspace = owner_a_workspace
+    v2.execute(
+        "INSERT INTO v2_workspace_invitations(id,workspace_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,?)",
+        ("invite-a", invite_workspace, "member@example.test", "editor", "a" * 64, "test-owner-a", "2099-01-01T00:00:00.000Z")
+    )
+    duplicate_token_rejected = False
+    try:
+        v2.execute(
+            "INSERT INTO v2_workspace_invitations(id,workspace_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,?)",
+            ("invite-b", invite_workspace, "other@example.test", "viewer", "a" * 64, "test-owner-a", "2099-01-01T00:00:00.000Z")
+        )
+    except sqlite3.IntegrityError:
+        duplicate_token_rejected = True
+    if not duplicate_token_rejected:
+        raise RuntimeError("Workspace invitation token_hash must be unique")
+    invalid_role_rejected = False
+    try:
+        v2.execute(
+            "INSERT INTO v2_workspace_invitations(id,workspace_id,email,role,token_hash,invited_by,expires_at) VALUES(?,?,?,?,?,?,?)",
+            ("invite-invalid", invite_workspace, "bad@example.test", "owner", "b" * 64, "test-owner-a", "2099-01-01T00:00:00.000Z")
+        )
+    except sqlite3.IntegrityError:
+        invalid_role_rejected = True
+    if not invalid_role_rejected:
+        raise RuntimeError("Workspace invitation role CHECK constraint did not reject unsupported role")
+    invite_fk_targets = {row[2] for row in v2.execute("PRAGMA foreign_key_list('v2_workspace_invitations')")}
+    if not {"v2_workspaces", "v2_users"} <= invite_fk_targets:
+        raise RuntimeError("Workspace invitation foreign keys missing")
+    # Channel assignments and Creator Studio channel scoping are additive and validated before finance.
+    v2_assignments = (root / "migrations/0009_channel_assignments.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_assignments)
+    assignment_tables = tables(v2)
+    v2.executescript(v2_assignments)
+    if assignment_tables != tables(v2) or "v2_channel_assignments" not in assignment_tables:
+        raise RuntimeError("Channel assignment migration missing table or is not idempotent")
+    v2_assets_channel = (root / "migrations/0010_creator_asset_channels.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_assets_channel)
+    if "channel_id" not in columns(v2, "v2_creator_assets"):
+        raise RuntimeError("Creator asset channel scope column missing")
+    # Detailed finance migration must be idempotent, tenant-scoped and enforce positive amounts/statuses.
+    finance_migration = (root / "migrations/0011_financial_transactions.sql").read_text(encoding="utf-8")
+    before_finance = tables(v2)
+    v2.executescript(finance_migration)
+    after_finance = tables(v2)
+    v2.executescript(finance_migration)
+    if before_finance == after_finance or after_finance != tables(v2):
+        raise RuntimeError("Financial transaction migration missing table or is not idempotent")
+    finance_columns = columns(v2, "v2_financial_transactions")
+    required_finance = {"id","workspace_id","channel_id","direction","source","gross_amount","platform_fee","processing_fee","refunds","taxes","net_amount","currency","exchange_rate","payment_status","payout_status","verified","transaction_date","created_by"}
+    if not required_finance <= finance_columns:
+        raise RuntimeError("Financial transaction columns missing: " + ", ".join(sorted(required_finance-finance_columns)))
+    v2.execute("INSERT INTO v2_channels(id,workspace_id,name,platform,created_by) VALUES('channel-finance-a',?,'Finance test channel','youtube','test-owner-a')", (owner_a_workspace,))
+    v2.execute("INSERT INTO v2_financial_transactions(id,workspace_id,channel_id,direction,source,gross_amount,net_amount,currency,payment_status,transaction_date,created_by) VALUES('finance-a',?,'channel-finance-a','income','subscription',100,90,'PKR','received','2027-01-02','test-owner-a')", (owner_a_workspace,))
+    if v2.execute("SELECT verified FROM v2_financial_transactions WHERE id='finance-a'").fetchone()[0] != 0:
+        raise RuntimeError("New financial records must default to unverified")
+    if v2.execute("SELECT COUNT(*) FROM v2_financial_transactions WHERE workspace_id=?", (owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Financial records leaked across workspace boundary")
+    for bad_sql in [
+        "INSERT INTO v2_financial_transactions(id,workspace_id,direction,source,gross_amount,net_amount,currency,transaction_date,created_by) VALUES('finance-bad-amount',?,'income','x',0,0,'PKR','2027-01-02','test-owner-a')",
+        "INSERT INTO v2_financial_transactions(id,workspace_id,direction,source,gross_amount,net_amount,currency,transaction_date,created_by) VALUES('finance-bad-currency',?,'income','x',1,1,'TOOLONG','2027-01-02','test-owner-a')"
+    ]:
+        rejected = False
+        try:
+            v2.execute(bad_sql, (owner_a_workspace,))
+        except sqlite3.IntegrityError:
+            rejected = True
+        if not rejected:
+            raise RuntimeError("Financial schema CHECK constraint failed to reject invalid input")
+    print("PASS  detailed finance migration is idempotent; workspace/channel links, defaults, amount and currency constraints verified")
+    print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
+    print("PASS  workspace invitation migration applies twice; required columns, pending index, foreign keys, unique tokens and role constraints verified")
+    print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply; {len(creator_tables)} tables before ERP scope; legacy tables unchanged")
 finally:
     v2.close()
