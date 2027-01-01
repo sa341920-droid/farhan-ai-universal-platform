@@ -42,6 +42,19 @@ for (const dir of ["functions", "public"]) {
   } catch (error) { fail("Could not inspect " + dir + ": " + error.message); }
 }
 
+// Parse inline scripts in shipped HTML too; these are not covered by .js file traversal.
+for (const file of ["public/v2.html", "public/channels.html", "public/modules.html"]) {
+  try {
+    const html = await readFile(path.join(root, file), "utf8");
+    const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+    for (let i = 0; i < scripts.length; i++) {
+      const result = spawnSync(process.execPath, ["--check", "--input-type=module"], { input: scripts[i][1], encoding: "utf8" });
+      if (result.status !== 0) fail("Inline JavaScript syntax error in " + file + " script " + (i + 1) + ": " + (result.stderr || result.stdout));
+    }
+    pass("Inline scripts syntax checked: " + file + " (" + scripts.length + ")");
+  } catch (error) { fail("Could not inspect inline scripts in " + file + ": " + error.message); }
+}
+
 for (const file of ["migrations/0001_initial.sql", "schema.sql"]) {
   try {
     const source = await readFile(path.join(root, file), "utf8");
