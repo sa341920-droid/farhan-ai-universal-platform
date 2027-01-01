@@ -19,7 +19,7 @@ This branch adds an isolated v2 API namespace without replacing existing root ro
 - Existing production routes, `schema.sql`, root migrations and existing data were not overwritten.
 - The v2 migration has NOT been applied to production D1.
 - The v2 APIs are separate from the existing UI and legacy API. The existing application has not yet been switched to these routes.
-- Set Cloudflare secrets `OWNER_SETUP_KEY` and `SESSION_SECRET` only in the target environment's secret store before using v2 auth. Never put them in Git.
+- Set the Cloudflare secret `OWNER_SETUP_KEY` only in the target environment's secret store before using v2 owner setup. Session cookies use high-entropy random tokens stored as hashes; no session secret is required by this v2 implementation. Never put secrets in Git.
 - Social publishing, WhatsApp sends, payment processing, native APK/EXE and live provider connections are not implemented by this change.
 - Do not deploy or apply migrations until staging D1 compatibility, route tests, security tests and an owner-approved backup/restore drill pass.
 
