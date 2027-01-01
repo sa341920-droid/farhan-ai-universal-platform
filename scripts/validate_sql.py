@@ -95,9 +95,22 @@ try:
     planned_count = v2.execute("SELECT COUNT(*) FROM v2_module_registry WHERE status='PLANNED'").fetchone()[0]
     if implemented_count != 10 or planned_count != 190:
         raise RuntimeError(f"expected 10 implemented and 190 planned modules, got {implemented_count} implemented and {planned_count} planned")
+    v2_creator = (root / "migrations/0004_creator_studio.sql").read_text(encoding="utf-8")
+    v2.executescript(v2_creator)
+    creator_tables = tables(v2)
+    v2.executescript(v2_creator)
+    if creator_tables != tables(v2):
+        raise RuntimeError("Creator Studio migration is not idempotent")
+    required_creator = {"v2_creator_assets", "v2_creator_content", "v2_creator_content_assets"}
+    missing_creator = required_creator - creator_tables
+    if missing_creator:
+        raise RuntimeError("Creator Studio migration missing tables: " + ", ".join(sorted(missing_creator)))
+    for table in required_creator:
+        if "workspace_id" not in columns(v2, table) and table != "v2_creator_content_assets":
+            raise RuntimeError(f"{table} workspace scope missing")
     for table in ("v2_workspaces", "v2_workspace_members", "v2_brands", "v2_channels"):
         if not columns(v2, table):
             raise RuntimeError(f"{table} has no columns")
-    print(f"PASS  isolated v2 + multi-tenant migrations apply twice; {len(expanded)} total tables; legacy tables unchanged")
+    print(f"PASS  isolated v2 + multi-tenant + Creator Studio migrations apply twice; {len(creator_tables)} total tables; legacy tables unchanged")
 finally:
     v2.close()
