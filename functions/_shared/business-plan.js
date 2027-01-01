@@ -1,9 +1,9 @@
-const BUSINESS_PLAN_RE = /\\b(business\\s+plan|30\\s*[- ]?day|30\\s*din|marketing\\s+plan|karobari\\s+plan)\\b/i;
+const BUSINESS_PLAN_RE = /\b(business\s+plan|30\s*[- ]?day|30\s*din|marketing\s+plan|karobari\s+plan)\b/i;
 
 export function extractBudgetCap(prompt) {
   const patterns = [
-    /(?:maximum|max(?:imum)?(?:\\s+total)?\\s+budget|budget(?:\\s+limit)?|spending\\s+limit)[^\\d]{0,40}(?:PKR|Rs\\.?|₨)?\\s*([\\d][\\d,]*)/i,
-    /(?:PKR|Rs\\.?|₨)\\s*([\\d][\\d,]*)/i
+    /(?:maximum|max(?:imum)?(?:\s+total)?\s+budget|budget(?:\s+limit)?|spending\s+limit)[^\d]{0,40}(?:PKR|Rs\.?|₨)?\s*([\d][\d,]*)/i,
+    /(?:PKR|Rs\.?|₨)\s*([\d][\d,]*)/i
   ];
   for (const pattern of patterns) {
     const match = String(prompt).match(pattern);
@@ -22,7 +22,7 @@ export function isBudgetedBusinessPlan(prompt) {
 export function buildDeterministicBusinessPlan(prompt) {
   const cap = extractBudgetCap(prompt);
   if (cap === null) return null;
-  const english = /\\b(english only|in english|respond in english)\\b/i.test(prompt);
+  const english = /\b(english only|in english|respond in english)\b/i.test(prompt);
   const days = english
     ? [
         ["Days 1–3: Verify the facts", "Physically count current stock; record only quantities actually checked. Review available sales and expense records. Mark missing records as unavailable."],
@@ -41,15 +41,16 @@ export function buildDeterministicBusinessPlan(prompt) {
         ["Din 27–30: Mahana jaiza", "Sirf verified enquiries, orders, sales aur expenses ka summary banayein. Agle mahine ke paid steps ka faisla actual results aur supplier quotations dekh kar karein."]
       ];
   const title = english ? "30-day business plan" : "30 din ka business plan";
+  const capText = cap.toLocaleString("en-PK");
   const capLine = english
-    ? `Your maximum budget is PKR ${cap.toLocaleString("en-PK")}. This plan commits PKR 0 in new cash spending; it does not assume sales, profit, stock or customer counts.`
-    : `Aapki maximum budget limit PKR ${cap.toLocaleString("en-PK")} hai. Is plan mein naya cash kharcha PKR 0 rakha gaya hai. Sales, profit, stock ya customers ki koi tadaad assume nahi ki gayi.`;
-  const schedule = days.map(([heading, detail]) => `\\n\\n**${heading}**\\n${detail}`).join("");
+    ? "Your maximum budget is PKR " + capText + ". This plan commits PKR 0 in new cash spending; it does not assume sales, profit, stock or customer counts."
+    : "Aapki maximum budget limit PKR " + capText + " hai. Is plan mein naya cash kharcha PKR 0 rakha gaya hai. Sales, profit, stock ya customers ki koi tadaad assume nahi ki gayi.";
+  const schedule = days.map(([heading, detail]) => "\n\n**" + heading + "**\n" + detail).join("");
   const notes = english
-    ? "\\n\\n**Budget control**\\n- Planned new cash spend: PKR 0.\\n- Remaining from the stated cap: PKR " + cap.toLocaleString("en-PK") + ".\\n- Printing, ads, website work, giveaways, subscriptions, transport or hired help are NOT included as free. Get a current quote and your approval before adding any such cost.\\n- PKR 0 means no new cash purchase is proposed; your time, existing internet/device costs and existing overheads are not valued here.\\n- No sales, income or profit forecast is made because verified records were not provided."
-    : "\\n\\n**Budget ka hisaab**\\n- Is plan ka naya cash kharcha: PKR 0.\\n- Aapki limit mein baqi raqam: PKR " + cap.toLocaleString("en-PK") + ".\\n- Printing, ads, website, giveaways, subscriptions, delivery/transport ya hired staff ko free nahi maana gaya. In mein se koi paid kaam shuru karne se pehle current quotation aur aapki approval lazmi hai.\\n- PKR 0 ka matlab hai koi nayi cash purchase propose nahi ki. Aapka waqt, pehle se mojood internet/device aur dukaan ke fixed kharchay is hisaab mein shamil nahi.\\n- Verified records na hone ki wajah se sales, income ya profit ka forecast nahi diya gaya.";
+    ? "\n\n**Budget control**\n- Planned new cash spend: PKR 0.\n- Remaining from the stated cap: PKR " + capText + ".\n- Printing, ads, website work, giveaways, subscriptions, transport or hired help are NOT included as free. Get a current quote and your approval before adding any such cost.\n- PKR 0 means no new cash purchase is proposed; your time, existing internet/device costs and existing overheads are not valued here.\n- No sales, income or profit forecast is made because verified records were not provided."
+    : "\n\n**Budget ka hisaab**\n- Is plan ka naya cash kharcha: PKR 0.\n- Aapki limit mein baqi raqam: PKR " + capText + ".\n- Printing, ads, website, giveaways, subscriptions, delivery/transport ya hired staff ko free nahi maana gaya. In mein se koi paid kaam shuru karne se pehle current quotation aur aapki approval lazmi hai.\n- PKR 0 ka matlab hai koi nayi cash purchase propose nahi ki. Aapka waqt, pehle se mojood internet/device aur dukaan ke fixed kharchay is hisaab mein shamil nahi.\n- Verified records na hone ki wajah se sales, income ya profit ka forecast nahi diya gaya.";
   const closing = english
-    ? "\\n\\n**Important:** This is an action schedule, not a promise of ranking, sales or profit. Add actual figures only after checking source records."
-    : "\\n\\n**Zaroori baat:** Yeh kaam ka schedule hai, Google ranking, sales ya profit ki guarantee nahi. Asal figures sirf records check karne ke baad add karein.";
-  return { answer: `**${title}**\\n\\n${capLine}${schedule}${notes}${closing}`, budgetCap: cap, plannedSpend: 0 };
+    ? "\n\n**Important:** This is an action schedule, not a promise of ranking, sales or profit. Add actual figures only after checking source records."
+    : "\n\n**Zaroori baat:** Yeh kaam ka schedule hai, Google ranking, sales ya profit ki guarantee nahi. Asal figures sirf records check karne ke baad add karein.";
+  return { answer: "**" + title + "**\n\n" + capLine + schedule + notes + closing, budgetCap: cap, plannedSpend: 0 };
 }
