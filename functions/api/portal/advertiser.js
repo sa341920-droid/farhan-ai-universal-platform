@@ -1,4 +1,4 @@
-import {json,fail,body,id,text,hash} from "../../../_v2/shared.js";
+import {json,fail,body,id,text,hash} from "../../_v2/shared.js";
 const objectives=new Set(["awareness","traffic","engagement","leads","sales","app_installs","other"]);
 const dateOk=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v};
 async function auth(request,env){if(!env.DB)return null;const raw=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!raw)return null;return env.DB.prepare("SELECT t.id,t.workspace_id,t.advertiser_id,a.advertiser_name,a.company_name,a.status FROM v2_advertiser_portal_tokens t JOIN v2_advertisers a ON a.id=t.advertiser_id AND a.workspace_id=t.workspace_id WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>?").bind(await hash(raw),new Date().toISOString()).first()}
