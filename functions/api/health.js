@@ -19,7 +19,8 @@ export async function onRequestGet({ env }) {
   if (env.DEEPSEEK_API_KEY) providers.push("deepseek");
   if (env.OPENAI_API_KEY) providers.push("openai");
 
-  const status = !db || !schemaReady ? "needs_setup" : providers.length ? "ready" : "degraded";
+  const accessConfigured = !!(env.CF_ACCESS_TEAM_DOMAIN && env.CF_ACCESS_AUD && env.ACCESS_OWNER_EMAILS);
+  const status = !db || !schemaReady ? "needs_setup" : providers.length && accessConfigured ? "ready" : "degraded";
   return json({
     app: "FARHAN AI Universal Platform",
     status,
@@ -31,15 +32,16 @@ export async function onRequestGet({ env }) {
       gemini: !!env.GEMINI_API_KEY,
       deepseek: !!env.DEEPSEEK_API_KEY,
       openai: !!env.OPENAI_API_KEY,
-      apiAuthentication: false
+      apiAuthentication: accessConfigured
     },
     configuredProviders: providers,
     missingTables,
     dbError,
     warnings: [
       ...(providers.length ? [] : ["No AI provider is configured; AI chat will not work until a provider is connected."]),
+      ...(accessConfigured ? [] : ["Cloudflare Access API protection is not configured; business API routes are locked until it is configured."]),
       "Provider presence is configuration-only; live inference has not been tested by this health endpoint.",
-      "Production API authentication/role permissions are not implemented; do not enter real customer, staff, or financial data until access control is configured."
+      "Database schema compatibility and production record integrity must be verified against a backup before migrations."
     ],
     timestamp: new Date().toISOString()
   }, db && schemaReady ? 200 : 503);

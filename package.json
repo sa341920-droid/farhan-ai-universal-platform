@@ -8,8 +8,8 @@
     "deploy": "wrangler pages deploy public",
     "db:migrate:local": "wrangler d1 migrations apply farhan-ai-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply farhan-ai-db --remote",
-    "validate": "node scripts/validate.mjs && python scripts/validate_sql.py",
-    "test": "node scripts/validate.mjs && python scripts/validate_sql.py"
+    "validate": "node scripts/validate.mjs && python scripts/validate_sql.py && node --test scripts/test-access-middleware.mjs",
+    "test": "node scripts/validate.mjs && python scripts/validate_sql.py && node --test scripts/test-access-middleware.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

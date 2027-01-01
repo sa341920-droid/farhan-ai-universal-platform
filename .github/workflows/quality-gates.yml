@@ -2,7 +2,7 @@ name: FARHAN AI quality gates
 
 on:
   push:
-    branches: [main, github-readiness-2027-01-01]
+    branches: [main, github-readiness-2027-01-01, security-access-control-2027-01-01]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -28,3 +28,5 @@ jobs:
         run: node scripts/validate.mjs
       - name: Validate SQL migrations on clean SQLite database
         run: python scripts/validate_sql.py
+      - name: Test Cloudflare Access authentication and role enforcement
+        run: node --test scripts/test-access-middleware.mjs
