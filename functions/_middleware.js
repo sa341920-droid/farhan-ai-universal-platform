@@ -40,7 +40,7 @@ async function verifyAccessToken(token, domain, audience) {
   const header = decodePart(parts[0]);
   const claims = decodePart(parts[1]);
   if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported Access JWT signing algorithm");
-  const issuer = domain + "/";
+  const issuer = domain;
   if (claims.iss !== issuer) throw new Error("Access JWT issuer mismatch");
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!aud.includes(audience)) throw new Error("Access JWT audience mismatch");
@@ -127,7 +127,5 @@ export async function onRequest(context) {
     if (origin && origin !== url.origin) return json({ error: "Cross-origin API requests are not allowed." }, 403);
   }
 
-  context.data = context.data || {};
-  context.data.auth = { email: claims.email.toLowerCase(), role };
   return context.next();
 }
