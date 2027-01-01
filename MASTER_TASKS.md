@@ -862,3 +862,13 @@ No passwords, OTPs, wallet PINs or raw API keys should be sent in chat. Use prov
 - Updated: `.github/workflows/quality-gates.yml` to execute brand and channel authorization regression test files.
 - No existing files deleted.
 - No Production database, deployment, social account, WhatsApp account, payment provider or paid service touched.
+
+
+## Channel scheduling implementation update — 2027-01-02
+
+- Added `functions/api/v2/channel-schedules.js` as a workspace-scoped API over the existing `v2_channel_schedules` table.
+- GET lists schedules only for active workspace members. POST/PATCH require owner/admin/manager roles; channel references must belong to the selected workspace.
+- Weekly schedule entries validate day-of-week, 24-hour time, duplicate slots, and IANA timezone. Changes are audited.
+- Scheduling configuration is metadata only: no cron publisher, OAuth token, external post, or provider connection is activated.
+- Added `scripts/test-channel-schedules.mjs` and wired it into npm test/validate and GitHub Actions.
+- Current implementation status: API source added; automated route test suite added; final CI verification on latest branch head is pending. Do not mark this module TESTED until the latest test run passes.
