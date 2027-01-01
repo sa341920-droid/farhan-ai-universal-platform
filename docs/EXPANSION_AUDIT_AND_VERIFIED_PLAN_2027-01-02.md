@@ -172,3 +172,14 @@ This branch does not make every one of the 200 catalog modules functional. It es
 - Added six permission tests for assigned editor, unassigned member, viewer, cross-workspace channel rejection, filtered listing and workspace manager legacy registration.
 - GitHub Actions Run #53205653967 on commit `dc1af26abe0c0df65b66fd9e5d5887881dd99a96`: **83 tests passed, 0 failed**; source/package validation, v2 API syntax checks and clean SQLite migration validation passed.
 - Limitations: no actual media upload/storage, malware scanning, transcoding, CDN delivery, OAuth publishing or authenticated browser E2E. Clean SQLite migration validation is not proof of live D1 compatibility. Production remains untouched.
+
+## Finance and revenue tracking foundation — 2027-01-02
+
+- Added additive migration `0011_financial_transactions.sql` and workspace-scoped `/api/v2/finance/transactions` GET/POST/PATCH routes.
+- Added a Finance & Revenue page linked from the v2 workspace dashboard.
+- Records include income/expense direction, source, counterparty, channel, gross amount, platform/processing fees, refunds, taxes, net amount, currency, exchange rate, payment status, payout status, transaction date and verification.
+- New records default to unverified. Only manager/owner/admin can create or verify financial records; verification requires a reference/evidence code and a received/paid status. Changing payment status clears verification.
+- Actual income counts only when verified and received; actual expenses count only when verified and paid. Expected/pending amounts remain separate. Currency totals are grouped by currency and are never added together without conversion.
+- Added clean-SQLite migration checks for idempotency, required columns, unverified defaults, workspace isolation and invalid amount/currency rejection. Added the Finance page inline script to syntax validation.
+- GitHub Actions Run #179 (commit `0e39b9d18b02d9288c19e0c0d28e88bddcbd11a8`) completed successfully: source/config validation, v2 API syntax validation, SQL migration validation and Access role tests all passed.
+- Status: **IN PROGRESS**. The route and migration have not yet had authenticated browser/API end-to-end tests or live Preview D1 migration verification. No real payment provider, bank reconciliation, tax filing, subscription billing or automatic payout integration is enabled. Production remains untouched.
