@@ -9,3 +9,7 @@ database_id = "86fb19c7-5515-4411-b4f2-69fea31e0676"
 
 [ai]
 binding = "AI"
+
+[vars]
+CF_ACCESS_TEAM_DOMAIN = "https://sa341920.cloudflareaccess.com"
+CF_ACCESS_AUD = "208005597e99c1ca5ad15c40cebfe27c39ab1d69fc84d70705c7ec2b0e536c46"
