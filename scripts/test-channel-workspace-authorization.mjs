@@ -37,6 +37,8 @@ async function invoke({ role = "manager", assignedRole = null, method = "POST", 
               },
               all: async () => {
                 reads.push(sql);
+                if (sql.includes("SELECT c.*")) return { results: [{ id: "channel-1", workspace_id: workspaceId, name: "Channel" }] };
+                if (sql.includes("SELECT channel_id,user_id FROM v2_channel_assignments")) return { results: assignedTo.map(user_id => ({ channel_id: "channel-1", user_id })) };
                 return { results: [] };
               },
               run: async () => {
