@@ -1,5 +1,19 @@
 import { json } from "../_shared.js";
 
+function accessIsConfigured(env) {
+  const owners = String(env.ACCESS_OWNER_EMAILS || "").split(",").map(value => value.trim()).filter(Boolean);
+  const audience = String(env.CF_ACCESS_AUD || "").trim();
+  const domainValue = String(env.CF_ACCESS_TEAM_DOMAIN || "").trim().replace(/\/$/, "");
+  if (!owners.length || !audience || !domainValue) return false;
+  try {
+    const domain = new URL(domainValue);
+    return domain.protocol === "https:" && !domain.username && !domain.password &&
+      domain.pathname === "/" && !domain.search && !domain.hash;
+  } catch {
+    return false;
+  }
+}
+
 export async function onRequestGet({ env }) {
   let db = false, dbError = null, schemaReady = false, missingTables = [];
   try {
@@ -19,7 +33,7 @@ export async function onRequestGet({ env }) {
   if (env.DEEPSEEK_API_KEY) providers.push("deepseek");
   if (env.OPENAI_API_KEY) providers.push("openai");
 
-  const accessConfigured = !!(env.CF_ACCESS_TEAM_DOMAIN && env.CF_ACCESS_AUD && env.ACCESS_OWNER_EMAILS);
+  const accessConfigured = accessIsConfigured(env);
   const status = !db || !schemaReady ? "needs_setup" : providers.length && accessConfigured ? "ready" : "degraded";
   return json({
     app: "FARHAN AI Universal Platform",
