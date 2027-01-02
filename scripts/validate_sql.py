@@ -1246,5 +1246,39 @@ try:
     if not forum_module or forum_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in forum_module[1:5]) or not forum_module[5]:
         raise RuntimeError("Discussion Forum implementation evidence missing from registry")
     print("PASS  discussion forum migration is additive/idempotent; category/topic workspace guards and registry evidence verified")
+    # Freelance job and applicant pipeline are workspace scoped.
+    freelance_migration = (root / "migrations/0132_freelance_job_manager.sql").read_text(encoding="utf-8")
+    before_freelance = tables(v2)
+    v2.executescript(freelance_migration)
+    after_freelance = tables(v2)
+    v2.executescript(freelance_migration)
+    if before_freelance == after_freelance or after_freelance != tables(v2):
+        raise RuntimeError("Freelance job migration missing tables or is not idempotent")
+    required_job = {"id","workspace_id","title","description","skills_json","budget_min","budget_max","currency","job_type","status","due_date","created_by","created_at","updated_at"}
+    required_application = {"id","workspace_id","job_id","applicant_name","email","proposal","bid_amount","status","notes","created_by","created_at","updated_at"}
+    if not required_job <= columns(v2,"v2_freelance_jobs") or not required_application <= columns(v2,"v2_freelance_applications"):
+        raise RuntimeError("Freelance job schema columns missing")
+    v2.execute("INSERT INTO v2_freelance_jobs(id,workspace_id,title,description,budget_min,budget_max,status,created_by) VALUES('freelance-job-a',?,'Design Logo','Logo design project',5000,15000,'open','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_freelance_jobs(id,workspace_id,title,description,budget_min,budget_max,status,created_by) VALUES('freelance-job-b',?,'Write Blog','Blog writing project',1000,3000,'open','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_freelance_applications(id,workspace_id,job_id,applicant_name,proposal,bid_amount,created_by) VALUES('freelance-application-a',?,'freelance-job-a','Applicant A','Proposal',7000,'test-owner-a')",(owner_a_workspace,))
+    cross_workspace_freelance_application_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_freelance_applications(id,workspace_id,job_id,applicant_name,proposal,bid_amount,created_by) VALUES('freelance-application-foreign',?,'freelance-job-b','Foreign Applicant','Proposal',2000,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_freelance_application_rejected=True
+    if not cross_workspace_freelance_application_rejected:
+        raise RuntimeError("Freelance application trigger accepted job from another workspace")
+    v2.execute("UPDATE v2_freelance_jobs SET status='closed' WHERE id='freelance-job-a'")
+    closed_freelance_job_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_freelance_applications(id,workspace_id,job_id,applicant_name,proposal,bid_amount,created_by) VALUES('freelance-application-closed',?,'freelance-job-a','Applicant B','Proposal',6000,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        closed_freelance_job_rejected=True
+    if not closed_freelance_job_rejected:
+        raise RuntimeError("Freelance application trigger accepted application to closed job")
+    freelance_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='freelance_job_manager'").fetchone()
+    if not freelance_module or freelance_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in freelance_module[1:5]) or not freelance_module[5]:
+        raise RuntimeError("Freelance Job Manager implementation evidence missing from registry")
+    print("PASS  freelance job manager migration is additive/idempotent; open-job and workspace guards verified")
 finally:
     v2.close()
