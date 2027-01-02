@@ -1,4 +1,4 @@
-import {json,fail,body,id,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
+import {json,fail,body,id,requireUser,requireWorkspace,audit,workspaceAudit} from "../../_v2/shared.js";
 
 const OWNER_ROLES = new Set(["owner","admin"]);
 const FEATURE_KEY = /^[a-z][a-z0-9_]{1,79}$/;
@@ -34,7 +34,7 @@ export async function onRequestPost({request,env}){
     await env.DB.prepare(
       "INSERT INTO v2_workspace_emergency_stops(workspace_id,enabled,reason,changed_by,changed_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(workspace_id) DO UPDATE SET enabled=excluded.enabled,reason=excluded.reason,changed_by=excluded.changed_by,changed_at=CURRENT_TIMESTAMP"
     ).bind(ctx.workspaceId,data.enabled?1:0,reason,ctx.user.id).run();
-    await audit(env,ctx.user.id,data.enabled?"emergency_stop_enabled":"emergency_stop_disabled","workspace",ctx.workspaceId);
+    await workspaceAudit(env,ctx.workspaceId,ctx.user.id,data.enabled?"emergency_stop_enabled":"emergency_stop_disabled","workspace",ctx.workspaceId);
     return json({ok:true,action:data.action,enabled:data.enabled});
   }
 
@@ -45,7 +45,7 @@ export async function onRequestPost({request,env}){
     await env.DB.prepare(
       "INSERT INTO v2_workspace_feature_flags(workspace_id,feature_key,enabled,changed_by,changed_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(workspace_id,feature_key) DO UPDATE SET enabled=excluded.enabled,changed_by=excluded.changed_by,changed_at=CURRENT_TIMESTAMP"
     ).bind(ctx.workspaceId,key,data.enabled?1:0,ctx.user.id).run();
-    await audit(env,ctx.user.id,data.enabled?"feature_enabled":"feature_disabled",key,ctx.workspaceId);
+    await workspaceAudit(env,ctx.workspaceId,ctx.user.id,data.enabled?"feature_enabled":"feature_disabled",key,ctx.workspaceId);
     return json({ok:true,action:data.action,feature_key:key,enabled:data.enabled});
   }
 
