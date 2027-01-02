@@ -420,5 +420,37 @@ try:
     if not followup_module or followup_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in followup_module[1:5]) or "customer follow-up" not in (followup_module[5] or "").lower():
         raise RuntimeError("Customer follow-up implementation evidence missing from Customer Database registry")
     print("PASS  customer follow-up migration is additive/idempotent; workspace isolation, customer ownership, status constraints and module evidence verified")
+    # Appointment scheduler migration is additive, idempotent and workspace-scoped.
+    appointments_migration = (root / "migrations/0106_appointment_scheduler.sql").read_text(encoding="utf-8")
+    before_appointments = tables(v2)
+    v2.executescript(appointments_migration)
+    after_appointments = tables(v2)
+    v2.executescript(appointments_migration)
+    if before_appointments == after_appointments or after_appointments != tables(v2):
+        raise RuntimeError("Appointment scheduler migration missing table or is not idempotent")
+    required_appointment = {"id","workspace_id","customer_id","title","start_at","end_at","location","notes","status","created_by","created_at","updated_at"}
+    if not required_appointment <= columns(v2,"v2_appointments"):
+        raise RuntimeError("Appointment scheduler schema columns missing")
+    v2.execute("INSERT INTO v2_appointments(id,workspace_id,customer_id,title,start_at,end_at,created_by) VALUES('appointment-a',?,'customer-a','Meeting','2027-01-03T05:00:00.000Z','2027-01-03T05:30:00.000Z','test-owner-a')",(owner_a_workspace,))
+    if v2.execute("SELECT COUNT(*) FROM v2_appointments WHERE workspace_id=?",(owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Appointments leaked across workspace boundary")
+    cross_workspace_appointment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointments(id,workspace_id,customer_id,title,start_at,end_at,created_by) VALUES('appointment-bad',?,'customer-b','Foreign customer','2027-01-03T05:00:00.000Z','2027-01-03T05:30:00.000Z','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_appointment_rejected=True
+    if not cross_workspace_appointment_rejected:
+        raise RuntimeError("Appointment trigger accepted a customer from another workspace")
+    invalid_appointment_range_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointments(id,workspace_id,customer_id,title,start_at,end_at,created_by) VALUES('appointment-invalid',?,'customer-a','Invalid range','2027-01-03T05:30:00.000Z','2027-01-03T05:00:00.000Z','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_appointment_range_rejected=True
+    if not invalid_appointment_range_rejected:
+        raise RuntimeError("Appointment end-after-start constraint did not reject invalid range")
+    appointment_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='appointment_scheduler'").fetchone()
+    if not appointment_module or appointment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in appointment_module[1:5]) or not appointment_module[5]:
+        raise RuntimeError("Appointment Scheduler implementation evidence missing from registry")
+    print("PASS  appointment scheduler migration is additive/idempotent; workspace isolation, customer ownership, time-range constraints and module evidence verified")
 finally:
     v2.close()
