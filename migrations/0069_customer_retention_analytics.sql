@@ -1,0 +1,3 @@
+PRAGMA foreign_keys = ON;
+CREATE INDEX IF NOT EXISTS idx_v2_orders_customer_date_status ON v2_orders(workspace_id,customer_id,created_at,status);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped customer retention analytics derived from non-cancelled orders: unique active buyers, new vs returning customers, repeat buyers, average orders per buyer and monthly cohort activity; indexed query, read-only UI and automated tests; migration 0069. No revenue or customer counts are fabricated.',updated_at=CURRENT_TIMESTAMP WHERE module_key='customer_retention_analytics';
