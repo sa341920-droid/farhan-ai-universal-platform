@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import {hash} from "../functions/_v2/shared.js";
+import {onRequestGet,onRequestPost} from "../functions/api/v2/code-review-assistant.js";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+async function invoke({role="manager",member=true,payload={fileName:"sample.js",language:"javascript",code:'const api_key = "very-secret-value";\neval(userInput);\nelement.innerHTML = data; // TODO fix later'},method="POST"}={}){const token="code-review-test",th=await hash(token),writes=[],queries=[];const env={DB:{prepare(sql){return{bind(...args){return{async first(){if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return args[0]===th?{id:"u1"}:null;if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return member?{id:"w1",role}:null;return null},async all(){queries.push({sql,args});return{results:[]}},async run(){writes.push({sql,args});return{meta:{changes:1}}}}}}}}};const request=new Request("https://app.example/api/v2/code-review-assistant",{method,headers:{cookie:"farhan_v2_session=code-review-test","content-type":"application/json","X-Workspace-Id":"w1"},...(method==="POST"?{body:JSON.stringify(payload)}:{})});return{response:await(method==="GET"?onRequestGet({request,env}):onRequestPost({request,env})),writes,queries}}
+test("review finds configured risky code patterns",async()=>{const{response,writes}=await invoke();const d=await response.json();assert.equal(response.status,201);assert.ok(d.findings.some(x=>x.rule==="DYN-001"));assert.ok(d.findings.some(x=>x.rule==="XSS-002"));assert.ok(d.findings.some(x=>x.rule==="SEC-001"));assert.match(writes[0].sql,/INSERT INTO v2_code_reviews/)});
+test("viewer cannot save code review",async()=>{const{response,writes}=await invoke({role:"viewer"});assert.equal(response.status,403);assert.equal(writes.length,0)});
+test("unsupported language rejected",async()=>{const{response,writes}=await invoke({payload:{fileName:"x",language:"brainfuck",code:"some source code that is long enough"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("short code rejected",async()=>{const{response,writes}=await invoke({payload:{fileName:"x",language:"javascript",code:"short"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("history is workspace scoped",async()=>{const{response,queries}=await invoke({method:"GET"});assert.equal(response.status,200);assert.deepEqual(queries[0].args,["w1"])});
