@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import {hash} from "../functions/_v2/shared.js";
+import {onRequestGet,onRequestPost,onRequestPatch} from "../functions/api/v2/automation-execution-history.js";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+async function invoke({role="manager",member=true,payload={automationName:"Daily content sync",triggerType:"scheduled",resultSummary:"Started by schedule"},method="POST"}={}){const token="automation-history-test",th=await hash(token),writes=[],queries=[];const env={DB:{prepare(sql){return{bind(...args){return{async first(){if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return args[0]===th?{id:"u1"}:null;if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return member?{id:"w1",role}:null;return null},async all(){queries.push({sql,args});return{results:[]}},async run(){writes.push({sql,args});return{meta:{changes:1}}}}}}}}};const request=new Request("https://app.example/api/v2/automation-execution-history",{method,headers:{cookie:"farhan_v2_session=automation-history-test","content-type":"application/json","X-Workspace-Id":"w1"},...(method!=="GET"?{body:JSON.stringify(payload)}:{})});return{response:await(method==="GET"?onRequestGet({request,env}):method==="PATCH"?onRequestPatch({request,env}):onRequestPost({request,env})),writes,queries}}
+test("manager creates queued execution record",async()=>{const{response,writes}=await invoke();assert.equal(response.status,201);assert.match(writes[0].sql,/INSERT INTO v2_automation_execution_history/)});
+test("viewer cannot create run record",async()=>{const{response,writes}=await invoke({role:"viewer"});assert.equal(response.status,403);assert.equal(writes.length,0)});
+test("invalid trigger rejected",async()=>{const{response,writes}=await invoke({payload:{automationName:"Bad",triggerType:"unknown"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("status transition is workspace scoped",async()=>{const{response,writes}=await invoke({method:"PATCH",payload:{id:"run1",status:"failed",errorMessage:"Timeout"}});assert.equal(response.status,200);assert.deepEqual(writes[0].args.slice(-2),["run1","w1"])});
+test("invalid status rejected",async()=>{const{response,writes}=await invoke({method:"PATCH",payload:{id:"run1",status:"unknown"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("history is workspace scoped",async()=>{const{response,queries}=await invoke({method:"GET"});assert.equal(response.status,200);assert.deepEqual(queries[0].args,["w1"])});
