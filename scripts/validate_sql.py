@@ -1347,5 +1347,15 @@ try:
     if not membership_module or membership_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in membership_module[1:5]) or not membership_module[5]:
         raise RuntimeError("Membership Community implementation evidence missing from registry")
     print("PASS  membership community migration is additive/idempotent; plan workspace and date constraints verified")
+    # Audit log viewer adds a scoped read index and records implementation evidence.
+    audit_viewer_migration = (root / "migrations/0135_audit_log_viewer.sql").read_text(encoding="utf-8")
+    v2.executescript(audit_viewer_migration)
+    audit_indexes = {row[1] for row in v2.execute("PRAGMA index_list('v2_audit_log')").fetchall()}
+    if "idx_v2_audit_log_user_created" not in audit_indexes:
+        raise RuntimeError("Audit log viewer index missing")
+    audit_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='audit_log_viewer'").fetchone()
+    if not audit_module or audit_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in audit_module[1:5]) or not audit_module[5]:
+        raise RuntimeError("Audit Log Viewer implementation evidence missing from registry")
+    print("PASS  audit log viewer read index and registry evidence verified")
 finally:
     v2.close()
