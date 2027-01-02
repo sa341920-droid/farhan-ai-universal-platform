@@ -6,4 +6,4 @@ SET status='IN PROGRESS',frontend_status='IMPLEMENTED',backend_status='IMPLEMENT
  database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='IN PROGRESS',
  test_evidence='functions/api/v2/integrations.js; workspace membership authorization; read-only credential presence reporting with no secret exposure; diagnostics UI; scripts/test-integration-health.mjs.',
  updated_at=CURRENT_TIMESTAMP
-WHERE module_key='integration_health';
+WHERE module_key='integration_health_monitor';
