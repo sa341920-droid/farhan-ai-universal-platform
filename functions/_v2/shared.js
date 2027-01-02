@@ -30,3 +30,15 @@ export async function requireWorkspace(req,env,user){
 }
 export function requireWorkspaceWrite(membership){return ["owner","admin","manager","editor"].includes(membership.workspaceRole)?null:fail("Workspace editor permission required",403)}
 export async function audit(env,userId,action,type="",entityId=""){try{await env.DB.prepare("INSERT INTO v2_audit_log(id,user_id,action,entity_type,entity_id) VALUES(?,?,?,?,?)").bind(id(),userId,action,type,entityId).run()}catch{}}
+
+export async function requireFeature(env,workspaceId,featureKey){
+ try{
+  const flag=await env.DB.prepare("SELECT enabled FROM v2_workspace_feature_flags WHERE workspace_id=? AND feature_key=?").bind(workspaceId,featureKey).first();
+  if(flag&&Number(flag.enabled)===0)return fail("This workspace feature is disabled: "+featureKey,403);
+  return null;
+ }catch(error){
+  // Existing deployments remain compatible until additive migration 0200 is applied.
+  if(String(error?.message||error).toLowerCase().includes("no such table"))return null;
+  throw error;
+ }
+}
