@@ -654,5 +654,47 @@ try:
     if not helpdesk_module or helpdesk_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in helpdesk_module[1:5]) or not helpdesk_module[5]:
         raise RuntimeError("Helpdesk Ticket Manager implementation evidence missing from registry")
     print("PASS  helpdesk migration is additive/idempotent; ticket workspace isolation, visibility constraints and registry evidence verified")
+    # Event manager enforces workspace ownership, published-only registration and capacity.
+    events_migration = (root / "migrations/0114_event_manager.sql").read_text(encoding="utf-8")
+    before_events = tables(v2)
+    v2.executescript(events_migration)
+    after_events = tables(v2)
+    v2.executescript(events_migration)
+    if before_events == after_events or after_events != tables(v2):
+        raise RuntimeError("Event manager migration missing tables or is not idempotent")
+    required_event = {"id","workspace_id","title","description","start_at","end_at","location","capacity","status","created_by","created_at","updated_at"}
+    required_registration = {"id","workspace_id","event_id","attendee_name","email","phone","status","created_by","created_at","updated_at"}
+    if not required_event <= columns(v2,"v2_events") or not required_registration <= columns(v2,"v2_event_registrations"):
+        raise RuntimeError("Event manager schema columns missing")
+    v2.execute("INSERT INTO v2_events(id,workspace_id,title,start_at,end_at,capacity,status,created_by) VALUES('event-a',?,'Event A','2027-02-01T10:00:00.000Z','2027-02-01T11:00:00.000Z',1,'published','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_events(id,workspace_id,title,start_at,end_at,capacity,status,created_by) VALUES('event-b',?,'Event B','2027-02-01T10:00:00.000Z','2027-02-01T11:00:00.000Z',5,'published','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_event_registrations(id,workspace_id,event_id,attendee_name,email,created_by) VALUES('event-reg-a',?,'event-a','Attendee A','a@example.test','test-owner-a')",(owner_a_workspace,))
+    event_capacity_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_event_registrations(id,workspace_id,event_id,attendee_name,email,created_by) VALUES('event-reg-full',?,'event-a','Attendee B','b@example.test','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        event_capacity_rejected=True
+    if not event_capacity_rejected:
+        raise RuntimeError("Event registration exceeded event capacity")
+    cross_workspace_event_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_event_registrations(id,workspace_id,event_id,attendee_name,email,created_by) VALUES('event-reg-foreign',?,'event-b','Foreign Attendee','foreign@example.test','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_event_rejected=True
+    if not cross_workspace_event_rejected:
+        raise RuntimeError("Event registration trigger accepted event from another workspace")
+    v2.execute("UPDATE v2_event_registrations SET status='cancelled' WHERE id='event-reg-a'")
+    v2.execute("INSERT INTO v2_event_registrations(id,workspace_id,event_id,attendee_name,email,created_by) VALUES('event-reg-b',?,'event-a','Attendee B','b@example.test','test-owner-a')",(owner_a_workspace,))
+    reactivation_capacity_rejected=False
+    try:
+        v2.execute("UPDATE v2_event_registrations SET status='registered' WHERE id='event-reg-a'")
+    except sqlite3.IntegrityError:
+        reactivation_capacity_rejected=True
+    if not reactivation_capacity_rejected:
+        raise RuntimeError("Reactivated event registration bypassed capacity guard")
+    event_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='event_manager'").fetchone()
+    if not event_module or event_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in event_module[1:5]) or not event_module[5]:
+        raise RuntimeError("Event Manager implementation evidence missing from registry")
+    print("PASS  event manager migration is additive/idempotent; published registration, capacity guard, workspace isolation and registry evidence verified")
 finally:
     v2.close()
