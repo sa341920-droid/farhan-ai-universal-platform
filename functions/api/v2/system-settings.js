@@ -1,4 +1,4 @@
-import {json,fail,body,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
+import {json,fail,body,requireUser,requireWorkspace,requireWorkspacePermission,audit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const KEY=/^[a-z][a-z0-9_.-]{1,79}$/;
@@ -18,7 +18,7 @@ export async function onRequestGet({request,env}){
 }
 export async function onRequestPut({request,env}){
   const ctx=await context(request,env);if(ctx.response)return ctx.response;
-  if(!ADMIN_ROLES.has(ctx.workspaceRole))return fail("Only workspace owner or admin can change system settings",403);
+  const permission=await requireWorkspacePermission(env,ctx.workspaceId,ctx.workspaceRole,"settings.manage");if(permission)return permission;
   const data=await body(request);
   if(!isPlainObject(data)||!isPlainObject(data.settings))return fail("settings must be a JSON object",400);
   const entries=Object.entries(data.settings);
