@@ -1,4 +1,4 @@
-import {json,fail,body,requireUser,requireWorkspace,requireWorkspacePermission,audit} from "../../_v2/shared.js";
+import {json,fail,body,requireUser,requireWorkspace,requireWorkspacePermission,audit,workspaceAudit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const KEY=/^[a-z][a-z0-9_.-]{1,79}$/;
@@ -31,6 +31,6 @@ export async function onRequestPut({request,env}){
     "INSERT INTO v2_workspace_settings(workspace_id,setting_key,setting_value_json,updated_by,updated_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(workspace_id,setting_key) DO UPDATE SET setting_value_json=excluded.setting_value_json,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP"
   ).bind(ctx.workspaceId,key,value,ctx.user.id));
   await env.DB.batch(statements);
-  await audit(env,ctx.user.id,"workspace_settings_updated","workspace",ctx.workspaceId);
+  await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"workspace_settings_updated","workspace",ctx.workspaceId);
   return json({ok:true,updated:serialized.length});
 }
