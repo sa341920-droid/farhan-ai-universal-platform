@@ -553,5 +553,38 @@ try:
     if not gift_module or gift_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in gift_module[1:5]) or not gift_module[5]:
         raise RuntimeError("Gift Card Manager implementation evidence missing from registry")
     print("PASS  gift card migration is additive/idempotent; redemption trigger, balance protection, workspace isolation and registry evidence verified")
+    # Course builder migration is additive, idempotent and enforces workspace lesson ownership.
+    courses_migration = (root / "migrations/0111_course_builder.sql").read_text(encoding="utf-8")
+    before_courses = tables(v2)
+    v2.executescript(courses_migration)
+    after_courses = tables(v2)
+    v2.executescript(courses_migration)
+    if before_courses == after_courses or after_courses != tables(v2):
+        raise RuntimeError("Course builder migration missing tables or is not idempotent")
+    required_course = {"id","workspace_id","title","description","status","price","currency","created_by","created_at","updated_at"}
+    required_lesson = {"id","workspace_id","course_id","lesson_number","title","content_text","status","is_preview","created_by","created_at","updated_at"}
+    if not required_course <= columns(v2,"v2_courses") or not required_lesson <= columns(v2,"v2_course_lessons"):
+        raise RuntimeError("Course builder schema columns missing")
+    v2.execute("INSERT INTO v2_courses(id,workspace_id,title,created_by) VALUES('course-a',?,'Course A','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_courses(id,workspace_id,title,created_by) VALUES('course-b',?,'Course B','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_course_lessons(id,workspace_id,course_id,lesson_number,title,created_by) VALUES('lesson-a',?,'course-a',1,'Lesson 1','test-owner-a')",(owner_a_workspace,))
+    duplicate_lesson_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_lessons(id,workspace_id,course_id,lesson_number,title,created_by) VALUES('lesson-duplicate',?,'course-a',1,'Duplicate','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_lesson_rejected=True
+    if not duplicate_lesson_rejected:
+        raise RuntimeError("Duplicate course lesson number was not rejected")
+    cross_workspace_lesson_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_lessons(id,workspace_id,course_id,lesson_number,title,created_by) VALUES('lesson-foreign',?,'course-b',1,'Foreign lesson','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_lesson_rejected=True
+    if not cross_workspace_lesson_rejected:
+        raise RuntimeError("Course lesson trigger accepted a course from another workspace")
+    course_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='course_builder'").fetchone()
+    if not course_module or course_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in course_module[1:5]) or not course_module[5]:
+        raise RuntimeError("Course Builder implementation evidence missing from registry")
+    print("PASS  course builder migration is additive/idempotent; lesson ordering, workspace isolation and registry evidence verified")
 finally:
     v2.close()
