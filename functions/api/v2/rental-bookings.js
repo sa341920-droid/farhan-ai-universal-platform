@@ -1,6 +1,6 @@
 import {json,fail,body,id,text,requireUser,requireWorkspace,requireWorkspaceWrite,audit} from "../../_v2/shared.js";
 const statuses=new Set(["reserved","out","returned","cancelled"]);
-const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s));
+const validDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+"T00:00:00.000Z");return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s};
 export async function onRequestGet({request,env}){
  const a=await requireUser(request,env);if(a.response)return a.response;
  const w=await requireWorkspace(request,env,a.user);if(w.response)return w.response;
