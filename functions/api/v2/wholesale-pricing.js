@@ -33,7 +33,7 @@ export async function onRequestPatch({request,env}){
  const min=hasMin?Number(b.minQuantity):null,price=hasPrice?Number(b.unitPrice):null;
  if(hasMin&&(!Number.isInteger(min)||min<2))return fail("Minimum quantity must be an integer of 2 or more");
  if(hasPrice&&(!Number.isFinite(price)||price<0))return fail("Unit price must be zero or more");
- const r=await env.DB.prepare("UPDATE v2_wholesale_price_tiers SET active=CASE WHEN ?=1 THEN ? ELSE active END,min_quantity=CASE WHEN ?=1 THEN ? ELSE min_quantity END,unit_price=CASE WHEN ?=1 THEN ? ELSE unit_price END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(hasActive?1:0,hasActive?(b.active?1:0):0,hasMin?1:0,min,hasPrice?1:0,price,tid,w.workspaceId).run();
+ let r;try{r=await env.DB.prepare("UPDATE v2_wholesale_price_tiers SET active=CASE WHEN ?=1 THEN ? ELSE active END,min_quantity=CASE WHEN ?=1 THEN ? ELSE min_quantity END,unit_price=CASE WHEN ?=1 THEN ? ELSE unit_price END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(hasActive?1:0,hasActive?(b.active?1:0):0,hasMin?1:0,min,hasPrice?1:0,price,tid,w.workspaceId).run()}catch{return fail("A tier with this minimum quantity already exists for the product",409)}
  if(!(r.meta?.changes>0))return fail("Wholesale tier not found",404);
  await audit(env,a.user.id,"wholesale_tier.update","wholesale_price_tier",tid);
  return json({ok:true,id:tid,updated:true});
