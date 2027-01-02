@@ -387,5 +387,38 @@ try:
     print("PASS  ERP workspace migration backfills owner data and isolates two workspace datasets")
     print("PASS  workspace invitation migration applies twice; required columns, pending index, foreign keys, unique tokens and role constraints verified")
     print(f"PASS  isolated v2 + multi-tenant + Creator Studio + approvals + calendar migrations apply; {len(creator_tables)} tables before ERP scope; legacy tables unchanged")
+    # Customer follow-up migration is additive, idempotent and workspace-scoped.
+    followups_migration = (root / "migrations/0105_customer_followup_manager.sql").read_text(encoding="utf-8")
+    before_followups = tables(v2)
+    v2.executescript(followups_migration)
+    after_followups = tables(v2)
+    v2.executescript(followups_migration)
+    if before_followups == after_followups or after_followups != tables(v2):
+        raise RuntimeError("Customer follow-up migration missing table or is not idempotent")
+    required_followup = {"id","workspace_id","customer_id","followup_type","subject","notes","due_at","status","completed_at","created_by","created_at","updated_at"}
+    if not required_followup <= columns(v2,"v2_customer_followups"):
+        raise RuntimeError("Customer follow-up schema columns missing")
+    v2.execute("INSERT INTO v2_customers(id,user_id,workspace_id,name) VALUES('customer-b','test-owner-b',?,'Customer B')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_customer_followups(id,workspace_id,customer_id,followup_type,subject,created_by) VALUES('followup-a',?,'customer-a','call','Call customer','test-owner-a')",(owner_a_workspace,))
+    if v2.execute("SELECT COUNT(*) FROM v2_customer_followups WHERE workspace_id=?",(owner_b_workspace,)).fetchone()[0] != 0:
+        raise RuntimeError("Customer follow-ups leaked across workspace boundary")
+    cross_workspace_followup_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_customer_followups(id,workspace_id,customer_id,followup_type,subject,created_by) VALUES('followup-bad',?,'customer-b','call','Foreign customer','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_followup_rejected=True
+    if not cross_workspace_followup_rejected:
+        raise RuntimeError("Customer follow-up trigger accepted a customer from another workspace")
+    invalid_followup_status_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_customer_followups(id,workspace_id,customer_id,followup_type,subject,status,created_by) VALUES('followup-invalid',?,'customer-a','call','Bad status','unknown','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_followup_status_rejected=True
+    if not invalid_followup_status_rejected:
+        raise RuntimeError("Customer follow-up status CHECK constraint did not reject invalid status")
+    followup_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='customer_database'").fetchone()
+    if not followup_module or followup_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in followup_module[1:5]) or "customer follow-up" not in (followup_module[5] or "").lower():
+        raise RuntimeError("Customer follow-up implementation evidence missing from Customer Database registry")
+    print("PASS  customer follow-up migration is additive/idempotent; workspace isolation, customer ownership, status constraints and module evidence verified")
 finally:
     v2.close()
