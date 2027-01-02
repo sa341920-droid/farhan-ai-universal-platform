@@ -62,3 +62,9 @@ export async function requireWorkspacePermission(env,workspaceId,role,permission
  const defaults=DEFAULT_ROLE_PERMISSIONS[role]||[];
  return defaults.includes("*")||defaults.includes(permissionKey)?null:fail("Permission denied: "+permissionKey,403);
 }
+
+
+// Workspace-scoped audit stream; never expose the legacy global audit table to a workspace.
+export async function workspaceAudit(env,workspaceId,userId,action,entityType="",entityId=""){
+ try{await env.DB.prepare("INSERT INTO v2_workspace_audit_log(id,workspace_id,user_id,action,entity_type,entity_id) VALUES(?,?,?,?,?,?)").bind(id(),workspaceId,userId,action,entityType,entityId).run()}catch{}
+}
