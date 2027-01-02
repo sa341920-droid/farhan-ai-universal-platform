@@ -1,0 +1,3 @@
+PRAGMA foreign_keys = ON;
+CREATE INDEX IF NOT EXISTS idx_v2_cash_movements_category_date ON v2_cash_movements(workspace_id,category,movement_date);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped cash book journal with date/type/category filters, cash-in/out totals, category summaries, movement details and CSV export using the cash movement records introduced in migration 0061; read-only report API and automated tests. Does not represent bank or wallet statements.',updated_at=CURRENT_TIMESTAMP WHERE module_key='cash_book';
