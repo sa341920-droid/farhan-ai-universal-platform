@@ -1165,5 +1165,41 @@ try:
     if not rental_module or rental_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in rental_module[1:5]) or not rental_module[5]:
         raise RuntimeError("Rental Manager implementation evidence missing from registry")
     print("PASS  rental manager migration is additive/idempotent; overlapping booking guard, workspace isolation and registry evidence verified")
+    # Appointment scheduler uses separate tables and preserves the existing service-bookings schema.
+    appointment_migration = (root / "migrations/0130_service_booking_manager.sql").read_text(encoding="utf-8")
+    legacy_service_booking_columns = columns(v2,"v2_service_bookings")
+    before_appointments = tables(v2)
+    v2.executescript(appointment_migration)
+    after_appointments = tables(v2)
+    v2.executescript(appointment_migration)
+    if before_appointments == after_appointments or after_appointments != tables(v2):
+        raise RuntimeError("Appointment scheduler migration missing tables or is not idempotent")
+    if columns(v2,"v2_service_bookings") != legacy_service_booking_columns:
+        raise RuntimeError("Appointment scheduler migration changed existing service-booking schema")
+    required_appointment_service = {"id","workspace_id","service_name","description","duration_minutes","price","currency","status","created_by","created_at","updated_at"}
+    required_appointment = {"id","workspace_id","service_id","customer_id","customer_name","customer_phone","start_at","end_at","status","assigned_to","notes","created_by","created_at","updated_at"}
+    if not required_appointment_service <= columns(v2,"v2_bookable_services") or not required_appointment <= columns(v2,"v2_appointments"):
+        raise RuntimeError("Appointment scheduler schema columns missing")
+    v2.execute("INSERT INTO v2_bookable_services(id,workspace_id,service_name,duration_minutes,price,created_by) VALUES('appointment-service-a',?,'Consultation',60,1000,'test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_bookable_services(id,workspace_id,service_name,duration_minutes,price,created_by) VALUES('appointment-service-b',?,'Consultation',60,1000,'test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_appointments(id,workspace_id,service_id,customer_name,start_at,end_at,assigned_to,created_by) VALUES('appointment-a',?,'appointment-service-a','Customer A','2027-03-01T10:00:00Z','2027-03-01T11:00:00Z','test-owner-a','test-owner-a')",(owner_a_workspace,))
+    overlapping_appointment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointments(id,workspace_id,service_id,customer_name,start_at,end_at,assigned_to,created_by) VALUES('appointment-overlap',?,'appointment-service-a','Customer B','2027-03-01T10:30:00Z','2027-03-01T11:30:00Z','test-owner-a','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        overlapping_appointment_rejected=True
+    if not overlapping_appointment_rejected:
+        raise RuntimeError("Appointment scheduler allowed overlapping staff bookings")
+    cross_workspace_appointment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointments(id,workspace_id,service_id,customer_name,start_at,end_at,created_by) VALUES('appointment-foreign',?,'appointment-service-b','Foreign Customer','2027-03-01T12:00:00Z','2027-03-01T13:00:00Z','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_appointment_rejected=True
+    if not cross_workspace_appointment_rejected:
+        raise RuntimeError("Appointment scheduler accepted service from another workspace")
+    appointment_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='appointment_scheduler'").fetchone()
+    if not appointment_module or appointment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in appointment_module[1:5]) or not appointment_module[5]:
+        raise RuntimeError("Appointment Scheduler implementation evidence missing from registry")
+    print("PASS  appointment scheduler migration is additive/idempotent; staff overlap guard and legacy service-booking schema preservation verified")
 finally:
     v2.close()
