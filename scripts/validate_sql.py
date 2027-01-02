@@ -1165,5 +1165,51 @@ try:
     if not rental_module or rental_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in rental_module[1:5]) or not rental_module[5]:
         raise RuntimeError("Rental Manager implementation evidence missing from registry")
     print("PASS  rental manager migration is additive/idempotent; overlapping booking guard, workspace isolation and registry evidence verified")
+    # Appointment scheduler enhancements add service links and staff assignments without changing v2_appointments.
+    appointment_migration = (root / "migrations/0130_service_booking_manager.sql").read_text(encoding="utf-8")
+    legacy_appointment_columns = columns(v2,"v2_appointments")
+    before_appointments = tables(v2)
+    v2.executescript(appointment_migration)
+    after_appointments = tables(v2)
+    v2.executescript(appointment_migration)
+    if before_appointments == after_appointments or after_appointments != tables(v2):
+        raise RuntimeError("Appointment scheduler migration missing tables or is not idempotent")
+    if columns(v2,"v2_appointments") != legacy_appointment_columns:
+        raise RuntimeError("Appointment scheduler enhancement changed existing appointment schema")
+    required_appointment_service = {"id","workspace_id","service_name","description","duration_minutes","price","currency","status","created_by","created_at","updated_at"}
+    required_appointment_link = {"id","workspace_id","appointment_id","service_id","price_snapshot","created_by","created_at"}
+    required_staff_assignment = {"id","workspace_id","appointment_id","staff_user_id","created_by","created_at"}
+    if not required_appointment_service <= columns(v2,"v2_bookable_services") or not required_appointment_link <= columns(v2,"v2_appointment_services") or not required_staff_assignment <= columns(v2,"v2_appointment_staff_assignments"):
+        raise RuntimeError("Appointment scheduler enhancement schema columns missing")
+    v2.execute("INSERT INTO v2_bookable_services(id,workspace_id,service_name,duration_minutes,price,created_by) VALUES('appointment-service-a',?,'Consultation',60,1000,'test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_bookable_services(id,workspace_id,service_name,duration_minutes,price,created_by) VALUES('appointment-service-b',?,'Consultation',60,1000,'test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_appointments(id,workspace_id,customer_id,title,start_at,end_at,created_by) VALUES('appointment-b',?,'customer-a','Overlapping meeting','2027-01-03T05:15:00.000Z','2027-01-03T05:45:00.000Z','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_appointment_services(id,workspace_id,appointment_id,service_id,price_snapshot,created_by) VALUES('appointment-service-link-a',?,'appointment-a','appointment-service-a',1000,'test-owner-a')",(owner_a_workspace,))
+    cross_workspace_service_link_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointment_services(id,workspace_id,appointment_id,service_id,price_snapshot,created_by) VALUES('appointment-service-link-foreign',?,'appointment-a','appointment-service-b',1000,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_service_link_rejected=True
+    if not cross_workspace_service_link_rejected:
+        raise RuntimeError("Appointment service trigger accepted service from another workspace")
+    v2.execute("INSERT INTO v2_appointment_staff_assignments(id,workspace_id,appointment_id,staff_user_id,created_by) VALUES('appointment-staff-a',?,'appointment-a','test-owner-a','test-owner-a')",(owner_a_workspace,))
+    overlapping_staff_assignment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointment_staff_assignments(id,workspace_id,appointment_id,staff_user_id,created_by) VALUES('appointment-staff-overlap',?,'appointment-b','test-owner-a','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        overlapping_staff_assignment_rejected=True
+    if not overlapping_staff_assignment_rejected:
+        raise RuntimeError("Appointment scheduler allowed overlapping appointments for same staff member")
+    foreign_staff_assignment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_appointment_staff_assignments(id,workspace_id,appointment_id,staff_user_id,created_by) VALUES('appointment-staff-foreign',?,'appointment-a','test-owner-b','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        foreign_staff_assignment_rejected=True
+    if not foreign_staff_assignment_rejected:
+        raise RuntimeError("Appointment scheduler accepted staff from another workspace")
+    appointment_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='appointment_scheduler'").fetchone()
+    if not appointment_module or appointment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in appointment_module[1:5]) or not appointment_module[5]:
+        raise RuntimeError("Appointment Scheduler implementation evidence missing from registry")
+    print("PASS  appointment scheduler enhancement is additive/idempotent; service and staff workspace guards, staff overlap protection and legacy schema preservation verified")
 finally:
     v2.close()
