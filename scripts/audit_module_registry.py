@@ -55,3 +55,8 @@ for status in ("TESTED", "IMPLEMENTED", "IN PROGRESS", "PLANNED", "BLOCKED", "FA
     print(f"{status}: {counts[status]}")
 print(f"Remaining not implemented: {counts['PLANNED'] + counts['IN PROGRESS'] + counts['BLOCKED'] + counts['FAILED']}")
 print(f"Migration files scanned: {len(files)}")
+print("BACKLOG MODULES:")
+for key, item in sorted(modules.items()):
+    if item["status"] in {"PLANNED", "IN PROGRESS", "BLOCKED", "FAILED"}:
+        print(f"{key} — {item['name']} [{item['status']}]")
+
