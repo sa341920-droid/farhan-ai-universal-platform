@@ -32,4 +32,4 @@ UPDATE v2_module_registry
  integration_status='BLOCKED',
  test_evidence='Workspace-scoped customer follow-up CRUD, due dates, status completion/cancellation, customer isolation and role checks; migration 0105 and scripts/test-customer-followups.mjs. External WhatsApp/email sending is not included.',
  updated_at=CURRENT_TIMESTAMP
- WHERE module_key='customer_followup_manager';
+ WHERE module_key='customer_database';
