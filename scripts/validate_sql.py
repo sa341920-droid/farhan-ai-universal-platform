@@ -1046,5 +1046,35 @@ try:
     if not newsletter_module or newsletter_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in newsletter_module[1:5]) or not newsletter_module[5]:
         raise RuntimeError("Newsletter Manager implementation evidence missing from registry")
     print("PASS  newsletter manager migration is additive/idempotent; subscriber uniqueness, draft lifecycle constraints and registry evidence verified")
+    # Ad creative studio stores workspace-scoped ad copy and campaign references.
+    ad_creative_migration = (root / "migrations/0126_ad_creative_studio.sql").read_text(encoding="utf-8")
+    before_ad_creatives = tables(v2)
+    v2.executescript(ad_creative_migration)
+    after_ad_creatives = tables(v2)
+    v2.executescript(ad_creative_migration)
+    if before_ad_creatives == after_ad_creatives or after_ad_creatives != tables(v2):
+        raise RuntimeError("Ad creative studio migration missing table or is not idempotent")
+    required_ad = {"id","workspace_id","campaign_id","title","platform","headline","primary_text","description","call_to_action","target_audience","creative_brief","status","created_by","created_at","updated_at"}
+    if not required_ad <= columns(v2,"v2_ad_creatives"):
+        raise RuntimeError("Ad creative studio schema columns missing")
+    v2.execute("INSERT INTO v2_ad_creatives(id,workspace_id,campaign_id,title,platform,primary_text,created_by) VALUES('ad-creative-a',?,'campaign-a','Ad A','instagram','Primary text','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_ad_campaign_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_ad_creatives(id,workspace_id,campaign_id,title,platform,primary_text,created_by) VALUES('ad-creative-foreign',?,'campaign-b','Foreign Ad','facebook','Text','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_ad_campaign_rejected=True
+    if not cross_workspace_ad_campaign_rejected:
+        raise RuntimeError("Ad creative trigger accepted campaign from another workspace")
+    invalid_ad_platform_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_ad_creatives(id,workspace_id,title,platform,primary_text,created_by) VALUES('ad-creative-invalid',?,'Bad','unknown','Text','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_ad_platform_rejected=True
+    if not invalid_ad_platform_rejected:
+        raise RuntimeError("Ad creative platform CHECK constraint did not reject invalid platform")
+    ad_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='ad_creative_studio'").fetchone()
+    if not ad_module or ad_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in ad_module[1:5]) or not ad_module[5]:
+        raise RuntimeError("Ad Creative Studio implementation evidence missing from registry")
+    print("PASS  ad creative studio migration is additive/idempotent; platform and campaign workspace constraints verified")
 finally:
     v2.close()
