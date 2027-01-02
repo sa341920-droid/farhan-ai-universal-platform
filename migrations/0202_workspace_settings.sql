@@ -13,8 +13,8 @@ CREATE INDEX IF NOT EXISTS idx_v2_workspace_settings_updated
   ON v2_workspace_settings(workspace_id,updated_at);
 
 UPDATE v2_module_registry
-SET status='IN PROGRESS', backend_status='IMPLEMENTED', database_status='IMPLEMENTED',
-    permission_status='IMPLEMENTED', integration_status='PLANNED',
-    test_evidence='migrations/0202_workspace_settings.sql; functions/api/v2/system-settings.js; scripts/test-system-settings.mjs; settings UI and secret-provider integration pending',
+SET status='IMPLEMENTED', frontend_status='IMPLEMENTED', backend_status='IMPLEMENTED', database_status='IMPLEMENTED',
+    permission_status='IMPLEMENTED', integration_status='IMPLEMENTED',
+    test_evidence='migrations/0202_workspace_settings.sql; functions/api/v2/system-settings.js; public/app.js; scripts/test-system-settings.mjs; scripts/test-settings-ui.mjs',
     updated_at=CURRENT_TIMESTAMP
 WHERE module_key='system_settings';
