@@ -107,7 +107,8 @@ async function auditLogPage(){
  }
  $("#loadAudit").onclick=()=>load(true);$("#auditMore").onclick=()=>load(false);await load(true);
 }
-\nasync function show(name){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));if(name==="overview")return overview();
+
+async function show(name){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));if(name==="overview")return overview();
 if(name==="settings"){await settingsPage();return;}
 if(name==="retries"){await retriesPage();return;}
 if(name==="automation"){await automationPage();return;}
