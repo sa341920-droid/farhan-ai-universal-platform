@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const page=await readFile(new URL("../public/organization-manager.html",import.meta.url),"utf8");
+const members=await readFile(new URL("../functions/api/v2/workspace-members.js",import.meta.url),"utf8");
+const invites=await readFile(new URL("../functions/api/v2/workspace-invitations.js",import.meta.url),"utf8");
+const migration=await readFile(new URL("../migrations/0167_organization_manager.sql",import.meta.url),"utf8");
+test("organization manager uses existing member and invitation APIs",()=>{assert.match(page,/api\/v2\/workspace-members/);assert.match(page,/api\/v2\/workspace-invitations/);assert.match(page,/X-Workspace-Id/);});
+test("owner-only role update and owner/admin invitation permissions enforced",()=>{assert.match(members,/access\.workspaceRole!=="owner"/);assert.match(invites,/\["owner","admin"\]/);assert.match(invites,/role==="admin"&&access\.workspaceRole!=="owner"/);});
+test("invite delivery is disclosed as manual",()=>{assert.match(page,/delivery is manual|delivery manual/i);assert.match(invites,/manual_share_required/);assert.match(migration,/Invitation delivery remains manual/);});
