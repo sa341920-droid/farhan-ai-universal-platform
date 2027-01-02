@@ -1,0 +1,4 @@
+PRAGMA foreign_keys = ON;
+ALTER TABLE v2_products ADD COLUMN barcode TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_products_workspace_barcode ON v2_products(workspace_id,barcode) WHERE barcode IS NOT NULL AND barcode<>'';
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped internal EAN-13 barcode assignment and validation, unique barcode index, product lookup by scan/code, automatic internal code generation, printable labels and API tests; migration 0063. Codes use restricted internal prefix 200 and are not GS1 company-assigned retail identifiers.',updated_at=CURRENT_TIMESTAMP WHERE module_key='barcode_and_sku_manager';
