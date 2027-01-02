@@ -1,4 +1,4 @@
-import {json,fail,body,id,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
+import {json,fail,body,id,requireUser,requireWorkspace,requireFeature,audit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const SOURCE_TYPES=new Set(["scheduled_task","event_trigger","webhook"]);
@@ -17,6 +17,7 @@ export async function onRequestPost({request,env}){
  if(!ADMIN_ROLES.has(ctx.workspaceRole))return fail("Only workspace owner or admin can manage failures",403);
  const data=await body(request);if(!data||typeof data!=="object"||Array.isArray(data))return fail("Valid JSON body required",400);
  if(data.action==="record_failure"){
+  const disabled=await requireFeature(env,ctx.workspaceId,"retry_and_failure_manager");if(disabled)return disabled;
   if(!SOURCE_TYPES.has(data.source_type)||typeof data.source_id!=="string"||!data.source_id.trim())return fail("Valid source_type and source_id are required",400);
   const maxAttempts=Math.min(10,Math.max(1,Number.isInteger(data.max_attempts)?data.max_attempts:3));
   const attempt=Math.min(maxAttempts,Math.max(1,Number.isInteger(data.attempt_number)?data.attempt_number:1));
@@ -26,6 +27,7 @@ export async function onRequestPost({request,env}){
   return json({ok:true,id:failureId,status:"failed"});
  }
  if(data.action==="schedule_retry"){
+  const disabled=await requireFeature(env,ctx.workspaceId,"retry_and_failure_manager");if(disabled)return disabled;
   if(typeof data.id!=="string"||!data.id.trim())return fail("failure id is required",400);
   const row=await env.DB.prepare("SELECT id,attempt_number,max_attempts,status FROM v2_automation_failures WHERE id=? AND workspace_id=?").bind(data.id,ctx.workspaceId).first();
   if(!row)return fail("Failure record not found",404);
