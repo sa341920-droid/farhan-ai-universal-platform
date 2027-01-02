@@ -68,4 +68,28 @@ CREATE TRIGGER IF NOT EXISTS trg_v2_stock_transfer_item_move AFTER INSERT ON v2_
  INSERT INTO v2_warehouse_stock(id,workspace_id,warehouse_id,product_id,quantity) VALUES(lower(hex(randomblob(16))),NEW.workspace_id,(SELECT destination_warehouse_id FROM v2_stock_transfers WHERE id=NEW.transfer_id),NEW.product_id,NEW.quantity)
  ON CONFLICT(workspace_id,warehouse_id,product_id) DO UPDATE SET quantity=quantity+excluded.quantity,updated_at=CURRENT_TIMESTAMP;
 END;
+DROP TRIGGER IF EXISTS trg_v2_store_order_item_stock;
+DROP TRIGGER IF EXISTS trg_v2_store_order_item_reserve;
+DROP TRIGGER IF EXISTS trg_v2_store_order_cancel_restore;
+CREATE TRIGGER IF NOT EXISTS trg_v2_store_order_item_stock BEFORE INSERT ON v2_store_order_items BEGIN
+ SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM v2_store_orders o JOIN v2_products p ON p.workspace_id=o.workspace_id JOIN v2_warehouses w ON w.workspace_id=o.workspace_id AND w.code='MAIN' AND w.active=1 JOIN v2_warehouse_stock s ON s.workspace_id=o.workspace_id AND s.warehouse_id=w.id AND s.product_id=p.id WHERE o.id=NEW.order_id AND o.workspace_id=NEW.workspace_id AND p.id=NEW.product_id AND p.store_visible=1 AND s.quantity>=NEW.quantity) THEN RAISE(ABORT,'published product unavailable or main warehouse stock insufficient') END;
+END;
+CREATE TRIGGER IF NOT EXISTS trg_v2_store_order_item_reserve AFTER INSERT ON v2_store_order_items BEGIN
+ UPDATE v2_warehouse_stock SET quantity=quantity-NEW.quantity,updated_at=CURRENT_TIMESTAMP WHERE workspace_id=NEW.workspace_id AND product_id=NEW.product_id AND warehouse_id=(SELECT id FROM v2_warehouses WHERE workspace_id=NEW.workspace_id AND code='MAIN' AND active=1);
+END;
+CREATE TRIGGER IF NOT EXISTS trg_v2_store_order_cancel_restore AFTER UPDATE OF status ON v2_store_orders WHEN OLD.status<>'cancelled' AND NEW.status='cancelled' BEGIN
+ INSERT INTO v2_warehouse_stock(id,workspace_id,warehouse_id,product_id,quantity)
+ SELECT lower(hex(randomblob(16))),NEW.workspace_id,w.id,i.product_id,SUM(i.quantity)
+ FROM v2_store_order_items i JOIN v2_warehouses w ON w.workspace_id=NEW.workspace_id AND w.code='MAIN' AND w.active=1
+ WHERE i.order_id=NEW.id AND i.workspace_id=NEW.workspace_id GROUP BY w.id,i.product_id
+ ON CONFLICT(workspace_id,warehouse_id,product_id) DO UPDATE SET quantity=quantity+excluded.quantity,updated_at=CURRENT_TIMESTAMP;
+END;
+CREATE TRIGGER IF NOT EXISTS trg_v2_purchase_receipt_to_main AFTER UPDATE OF received_quantity ON v2_purchase_order_items WHEN NEW.product_id IS NOT NULL AND NEW.received_quantity>OLD.received_quantity BEGIN
+ SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM v2_warehouses WHERE workspace_id=NEW.workspace_id AND code='MAIN' AND active=1) THEN RAISE(ABORT,'active main warehouse required for purchase receipt') END;
+ INSERT INTO v2_warehouse_stock(id,workspace_id,warehouse_id,product_id,quantity)
+ SELECT lower(hex(randomblob(16))),NEW.workspace_id,w.id,NEW.product_id,NEW.received_quantity-OLD.received_quantity FROM v2_warehouses w WHERE w.workspace_id=NEW.workspace_id AND w.code='MAIN' AND w.active=1
+ ON CONFLICT(workspace_id,warehouse_id,product_id) DO UPDATE SET quantity=quantity+excluded.quantity,updated_at=CURRENT_TIMESTAMP;
+ INSERT INTO v2_inventory_movements(id,user_id,workspace_id,product_id,movement_type,quantity,reference,notes)
+ SELECT lower(hex(randomblob(16))),NEW.last_received_by,NEW.workspace_id,NEW.product_id,'in',NEW.received_quantity-OLD.received_quantity,NEW.last_receipt_reference,'Purchase receipt to MAIN warehouse';
+END;
 UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Multi-warehouse stock ledger with default warehouse backfill, workspace-scoped warehouse creation, stock adjustment, atomic inter-warehouse transfers, source-stock checks and triggers keeping global product stock synchronized; inventory movement logs, UI and API tests; migration 0082.',updated_at=CURRENT_TIMESTAMP WHERE module_key='warehouse_manager';
