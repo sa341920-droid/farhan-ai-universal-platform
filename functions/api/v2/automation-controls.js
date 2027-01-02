@@ -1,4 +1,4 @@
-import {json,fail,body,id,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
+import {json,fail,body,id,requireUser,requireWorkspace,requireFeature,audit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const KEY=/^[a-z][a-z0-9_.-]{1,99}$/;
@@ -25,6 +25,7 @@ export async function onRequestPost({request,env}){
   if(!ADMIN_ROLES.has(ctx.workspaceRole))return fail("Only workspace owner or admin can manage automation controls",403);
   const data=await body(request);if(!validJsonObject(data))return fail("Valid JSON body required",400);
   if(data.action==="schedule_task"){
+    const disabled=await requireFeature(env,ctx.workspaceId,"scheduled_task_manager");if(disabled)return disabled;
     if(!KEY.test(String(data.task_type||"")))return fail("Invalid task_type",400);
     if(!validJsonObject(data.payload||{}))return fail("payload must be a JSON object",400);
     const runAt=Date.parse(data.run_at);
@@ -35,6 +36,7 @@ export async function onRequestPost({request,env}){
     return json({ok:true,id:taskId,status:"pending",execution:"not_configured"});
   }
   if(data.action==="create_trigger"){
+    const disabled=await requireFeature(env,ctx.workspaceId,"trigger_and_event_manager");if(disabled)return disabled;
     if(!KEY.test(String(data.event_key||""))||!KEY.test(String(data.action_key||"")))return fail("Invalid event_key or action_key",400);
     if(!validJsonObject(data.conditions||{}))return fail("conditions must be a JSON object",400);
     const triggerId=id();
@@ -43,6 +45,7 @@ export async function onRequestPost({request,env}){
     return json({ok:true,id:triggerId,enabled:data.enabled===true});
   }
   if(data.action==="create_webhook"){
+    const disabled=await requireFeature(env,ctx.workspaceId,"webhook_manager");if(disabled)return disabled;
     if(!KEY.test(String(data.event_key||"")))return fail("Invalid event_key",400);
     if(!validHttpsUrl(String(data.endpoint_url||"")))return fail("endpoint_url must be a valid HTTPS URL",400);
     const webhookId=id();
