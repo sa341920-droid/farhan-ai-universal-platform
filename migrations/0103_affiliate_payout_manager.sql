@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS v2_affiliate_payout_items (
  FOREIGN KEY(conversion_id,workspace_id) REFERENCES v2_affiliate_conversions(id,workspace_id) ON DELETE RESTRICT,
  UNIQUE(conversion_id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_affiliate_conversions_workspace_id ON v2_affiliate_conversions(id,workspace_id);
 CREATE INDEX IF NOT EXISTS idx_v2_affiliate_payout_batches_workspace ON v2_affiliate_payout_batches(workspace_id,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_v2_affiliate_payout_items_batch ON v2_affiliate_payout_items(workspace_id,batch_id);
 CREATE TRIGGER IF NOT EXISTS trg_v2_affiliate_payout_item_validate BEFORE INSERT ON v2_affiliate_payout_items BEGIN
