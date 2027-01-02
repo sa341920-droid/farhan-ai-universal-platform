@@ -981,5 +981,38 @@ try:
     if not brand_module or brand_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in brand_module[1:5]) or not brand_module[5]:
         raise RuntimeError("Brand Collaboration Manager implementation evidence missing from registry")
     print("PASS  brand collaboration migration is additive/idempotent; compensation constraints, partner isolation and registry evidence verified")
+    # Comment manager stores workspace-scoped comments and reply drafts with nullable external IDs.
+    comments_migration = (root / "migrations/0124_comment_manager.sql").read_text(encoding="utf-8")
+    before_comments = tables(v2)
+    v2.executescript(comments_migration)
+    after_comments = tables(v2)
+    v2.executescript(comments_migration)
+    if before_comments == after_comments or after_comments != tables(v2):
+        raise RuntimeError("Comment manager migration missing tables or is not idempotent")
+    required_comment = {"id","workspace_id","platform","external_comment_id","author_name","author_handle","comment_text","post_url","received_at","status","created_by","created_at","updated_at"}
+    required_reply = {"id","workspace_id","comment_id","reply_text","status","created_by","created_at","updated_at"}
+    if not required_comment <= columns(v2,"v2_social_comments") or not required_reply <= columns(v2,"v2_social_comment_replies"):
+        raise RuntimeError("Comment manager schema columns missing")
+    v2.execute("INSERT INTO v2_social_comments(id,workspace_id,platform,author_name,comment_text,created_by) VALUES('social-comment-a',?,'instagram','User A','Great post','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_social_comments(id,workspace_id,platform,author_name,comment_text,created_by) VALUES('social-comment-b',?,'instagram','User B','Nice work','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_social_comment_replies(id,workspace_id,comment_id,reply_text,created_by) VALUES('social-reply-a',?,'social-comment-a','Thanks!','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_reply_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_social_comment_replies(id,workspace_id,comment_id,reply_text,created_by) VALUES('social-reply-foreign',?,'social-comment-a','Foreign reply','test-owner-b')",(owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_reply_rejected=True
+    if not cross_workspace_reply_rejected:
+        raise RuntimeError("Comment reply trigger accepted a comment from another workspace")
+    invalid_comment_status_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_social_comments(id,workspace_id,platform,author_name,comment_text,status,created_by) VALUES('social-comment-invalid',?,'instagram','User','Text','deleted','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_comment_status_rejected=True
+    if not invalid_comment_status_rejected:
+        raise RuntimeError("Comment status CHECK constraint did not reject invalid status")
+    comment_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='comment_manager'").fetchone()
+    if not comment_module or comment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in comment_module[1:5]) or not comment_module[5]:
+        raise RuntimeError("Comment Manager implementation evidence missing from registry")
+    print("PASS  comment manager migration is additive/idempotent; nullable external IDs, moderation states, reply workspace isolation and registry evidence verified")
 finally:
     v2.close()
