@@ -14,6 +14,18 @@ export async function requireWorkspace(req,env,user){
  const sql="SELECT w.id,w.name,w.slug,m.role FROM v2_workspace_members m JOIN v2_workspaces w ON w.id=m.workspace_id WHERE m.user_id=? AND m.status='active' AND w.status='active'"+(requested?" AND w.id=?":"")+" ORDER BY w.created_at LIMIT 1";
  const q=env.DB.prepare(sql);const membership=requested?await q.bind(user.id,requested).first():await q.bind(user.id).first();
  if(!membership)return {response:fail(requested?"Workspace access denied":"No active workspace; create a workspace first",403)};
+ // Pause workspace mutations during emergency stop; preserve reads and control-plane access.
+ const isMutation=!["GET","HEAD","OPTIONS"].includes(req.method.toUpperCase());
+ const isControlPlane=new URL(req.url).pathname==="/api/v2/control-plane";
+ if(isMutation&&!isControlPlane){
+  try{
+   const stop=await env.DB.prepare("SELECT enabled,reason FROM v2_workspace_emergency_stops WHERE workspace_id=?").bind(membership.id).first();
+   if(Number(stop?.enabled)===1)return {response:fail("Workspace emergency stop is enabled. Mutating operations are paused.",423)};
+  }catch(error){
+   // Older databases may not have migration 0200 yet; retain compatibility until applied.
+   if(!String(error?.message||error).toLowerCase().includes("no such table"))throw error;
+  }
+ }
  return {workspace:membership,workspaceId:membership.id,workspaceRole:membership.role};
 }
 export function requireWorkspaceWrite(membership){return ["owner","admin","manager","editor"].includes(membership.workspaceRole)?null:fail("Workspace editor permission required",403)}
