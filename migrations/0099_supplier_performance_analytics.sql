@@ -1,0 +1,5 @@
+PRAGMA foreign_keys = ON;
+ALTER TABLE v2_purchase_orders ADD COLUMN received_at TEXT;
+UPDATE v2_purchase_orders SET received_at=updated_at WHERE status='received' AND received_at IS NULL;
+CREATE TRIGGER IF NOT EXISTS trg_v2_purchase_order_received_at AFTER UPDATE OF status ON v2_purchase_orders WHEN NEW.status='received' AND OLD.status<>'received' BEGIN UPDATE v2_purchase_orders SET received_at=CURRENT_TIMESTAMP WHERE id=NEW.id AND workspace_id=NEW.workspace_id AND received_at IS NULL; END;
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped supplier performance analytics: order counts/status, ordered/received/outstanding value, on-time/late receipt rate and average delivery days; received_at migration/backfill/trigger, date filters, manager-only report, UI and automated tests; migration 0099.',updated_at=CURRENT_TIMESTAMP WHERE module_key='supplier_performance_analytics';
