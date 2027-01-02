@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const pages=[{"platform":"facebook","path":"facebook-page-manager.html"},{"platform":"instagram","path":"instagram-account-manager.html"},{"platform":"tiktok","path":"tiktok-account-manager.html"},{"platform":"linkedin","path":"linkedin-page-manager.html"},{"platform":"pinterest","path":"pinterest-account-manager.html"},{"platform":"snapchat","path":"snapchat-account-manager.html"},{"platform":"telegram","path":"telegram-channel-manager.html"},{"platform":"x","path":"x-account-manager.html"},{"platform":"google_business","path":"google-business-profile-manager.html"}];
+const shared=await readFile(new URL("../public/platform-account-manager.js",import.meta.url),"utf8");
+const api=await readFile(new URL("../functions/api/v2/platform-accounts.js",import.meta.url),"utf8");
+const migration=await readFile(new URL("../migrations/0187_platform_account_managers.sql",import.meta.url),"utf8");
+test("dedicated platform pages exist with fixed platform scope",async()=>{for(const p of pages){const page=await readFile(new URL("../public/"+p.path,import.meta.url),"utf8");assert.ok(page.includes('data-platform="'+p.platform+'"'));assert.match(page,/platform-account-manager\.js/)}});
+test("shared manager uses workspace account registry API",()=>{assert.match(shared,/api\/v2\/platform-accounts/);assert.match(shared,/X-Workspace-Id/);});
+test("credential references are not secrets and live OAuth is not claimed",()=>{assert.match(api,/credential_secret_ref/);assert.match(api,/credentials_configured does not mean OAuth is live/);assert.match(migration,/does not assert live OAuth/);});
+test("all nine dedicated manager keys are registered as implemented",()=>{for(const key of ["facebook_page_manager","instagram_account_manager","tiktok_account_manager","linkedin_page_manager","pinterest_account_manager","snapchat_account_manager","telegram_channel_manager","x_account_manager","google_business_profile_manager"])assert.ok(migration.includes(key))});
