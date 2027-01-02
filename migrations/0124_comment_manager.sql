@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS v2_social_comments (
  id TEXT PRIMARY KEY,
  workspace_id TEXT NOT NULL REFERENCES v2_workspaces(id) ON DELETE CASCADE,
  platform TEXT NOT NULL CHECK(platform IN ('facebook','instagram','tiktok','youtube','linkedin','pinterest','x','whatsapp','general')),
- external_comment_id TEXT NOT NULL DEFAULT '',
+ external_comment_id TEXT,
  author_name TEXT NOT NULL,
  author_handle TEXT NOT NULL DEFAULT '',
  comment_text TEXT NOT NULL,
