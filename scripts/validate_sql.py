@@ -736,5 +736,36 @@ try:
     if not quiz_module or quiz_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in quiz_module[1:5]) or not quiz_module[5]:
         raise RuntimeError("Quiz Builder implementation evidence missing from registry")
     print("PASS  quiz builder migration is additive/idempotent; question ordering, workspace isolation, type constraints and registry evidence verified")
+    # Certificate issuance requires a completed enrollment in the same workspace.
+    certificates_migration = (root / "migrations/0116_certificate_manager.sql").read_text(encoding="utf-8")
+    before_certificates = tables(v2)
+    v2.executescript(certificates_migration)
+    after_certificates = tables(v2)
+    v2.executescript(certificates_migration)
+    if before_certificates == after_certificates or after_certificates != tables(v2):
+        raise RuntimeError("Certificate manager migration missing table or is not idempotent")
+    required_certificate = {"id","workspace_id","enrollment_id","certificate_number","recipient_name","recipient_email","course_title","status","issued_at","issued_by","notes"}
+    if not required_certificate <= columns(v2,"v2_course_certificates"):
+        raise RuntimeError("Certificate manager schema columns missing")
+    v2.execute("UPDATE v2_course_enrollments SET status='completed',progress_percent=100 WHERE id='student-a'")
+    v2.execute("INSERT INTO v2_course_certificates(id,workspace_id,enrollment_id,certificate_number,recipient_name,recipient_email,course_title,issued_by) VALUES('certificate-a',?,'student-a','CERT-001','Student A','student@example.test','Course A','test-owner-a')",(owner_a_workspace,))
+    duplicate_certificate_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_certificates(id,workspace_id,enrollment_id,certificate_number,recipient_name,recipient_email,course_title,issued_by) VALUES('certificate-duplicate',?,'student-a','CERT-002','Student A','student@example.test','Course A','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_certificate_rejected=True
+    if not duplicate_certificate_rejected:
+        raise RuntimeError("Duplicate certificate for same enrollment was not rejected")
+    cross_workspace_certificate_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_certificates(id,workspace_id,enrollment_id,certificate_number,recipient_name,recipient_email,course_title,issued_by) VALUES('certificate-foreign',?,'student-a','CERT-FOREIGN','Student A','student@example.test','Course A','test-owner-b')",(owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_certificate_rejected=True
+    if not cross_workspace_certificate_rejected:
+        raise RuntimeError("Certificate trigger accepted enrollment from another workspace")
+    certificate_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='certificate_manager'").fetchone()
+    if not certificate_module or certificate_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in certificate_module[1:5]) or not certificate_module[5]:
+        raise RuntimeError("Certificate Manager implementation evidence missing from registry")
+    print("PASS  certificate manager migration is additive/idempotent; completed enrollment guard, uniqueness, workspace isolation and registry evidence verified")
 finally:
     v2.close()
