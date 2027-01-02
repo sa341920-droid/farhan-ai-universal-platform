@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import {hash} from "../functions/_v2/shared.js";
+import {onRequestGet,onRequestPost} from "../functions/api/v2/data-analysis-assistant.js";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+const rows=[{product:"Mug",sales:100,region:"Faisalabad"},{product:"Shirt",sales:200,region:"Lahore"},{product:"Mug",sales:300,region:"Faisalabad"},{product:"Cap",sales:null,region:"Karachi"}];
+async function invoke({role="manager",member=true,payload={title:"Sales report",rows},method="POST"}={}){const token="data-analysis-test",th=await hash(token),writes=[],queries=[];const env={DB:{prepare(sql){return{bind(...args){return{async first(){if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return args[0]===th?{id:"u1"}:null;if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return member?{id:"w1",role}:null;return null},async all(){queries.push({sql,args});return{results:[]}},async run(){writes.push({sql,args});return{meta:{changes:1}}}}}}}}};const request=new Request("https://app.example/api/v2/data-analysis-assistant",{method,headers:{cookie:"farhan_v2_session=data-analysis-test","content-type":"application/json","X-Workspace-Id":"w1"},...(method==="POST"?{body:JSON.stringify(payload)}:{})});return{response:await(method==="GET"?onRequestGet({request,env}):onRequestPost({request,env})),writes,queries}}
+test("manager analyzes numeric and categorical columns",async()=>{const{response,writes}=await invoke();const d=await response.json();assert.equal(response.status,201);assert.equal(d.analysis.rowCount,4);const sales=d.analysis.fields.find(x=>x.name==="sales");assert.equal(sales.mean,200);assert.equal(sales.median,200);assert.equal(sales.missing,1);const region=d.analysis.fields.find(x=>x.name==="region");assert.equal(region.topValues[0].value,"Faisalabad");assert.match(writes[0].sql,/INSERT INTO v2_data_analysis_reports/)});
+test("viewer cannot save analysis",async()=>{const{response,writes}=await invoke({role:"viewer"});assert.equal(response.status,403);assert.equal(writes.length,0)});
+test("more than 500 rows rejected",async()=>{const{response,writes}=await invoke({payload:{title:"Too many",rows:Array(501).fill({a:1})}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("nested values rejected",async()=>{const{response,writes}=await invoke({payload:{title:"Nested",rows:[{a:[1,2]}]}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("history is workspace scoped",async()=>{const{response,queries}=await invoke({method:"GET"});assert.equal(response.status,200);assert.deepEqual(queries[0].args,["w1"])});
