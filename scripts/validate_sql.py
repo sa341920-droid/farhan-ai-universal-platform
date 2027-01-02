@@ -586,5 +586,42 @@ try:
     if not course_module or course_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in course_module[1:5]) or not course_module[5]:
         raise RuntimeError("Course Builder implementation evidence missing from registry")
     print("PASS  course builder migration is additive/idempotent; lesson ordering, workspace isolation and registry evidence verified")
+    # Student manager migration enforces workspace course ownership and unique enrolment.
+    students_migration = (root / "migrations/0112_student_manager.sql").read_text(encoding="utf-8")
+    before_students = tables(v2)
+    v2.executescript(students_migration)
+    after_students = tables(v2)
+    v2.executescript(students_migration)
+    if before_students == after_students or after_students != tables(v2):
+        raise RuntimeError("Student manager migration missing table or is not idempotent")
+    required_student = {"id","workspace_id","course_id","student_name","email","phone","status","progress_percent","enrolled_at","completed_at","created_by","created_at","updated_at"}
+    if not required_student <= columns(v2,"v2_course_enrollments"):
+        raise RuntimeError("Student enrollment schema columns missing")
+    v2.execute("INSERT INTO v2_course_enrollments(id,workspace_id,course_id,student_name,email,created_by) VALUES('student-a',?,'course-a','Student A','student@example.test','test-owner-a')",(owner_a_workspace,))
+    duplicate_student_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_enrollments(id,workspace_id,course_id,student_name,email,created_by) VALUES('student-duplicate',?,'course-a','Student Duplicate','student@example.test','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_student_rejected=True
+    if not duplicate_student_rejected:
+        raise RuntimeError("Duplicate student email enrolment was not rejected")
+    cross_workspace_student_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_enrollments(id,workspace_id,course_id,student_name,email,created_by) VALUES('student-foreign',?,'course-b','Foreign Student','foreign@example.test','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_student_rejected=True
+    if not cross_workspace_student_rejected:
+        raise RuntimeError("Student enrollment trigger accepted a course from another workspace")
+    invalid_progress_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_enrollments(id,workspace_id,course_id,student_name,email,progress_percent,created_by) VALUES('student-invalid',?,'course-a','Invalid Student','invalid@example.test',101,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_progress_rejected=True
+    if not invalid_progress_rejected:
+        raise RuntimeError("Student progress CHECK constraint did not reject 101")
+    student_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='student_manager'").fetchone()
+    if not student_module or student_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in student_module[1:5]) or not student_module[5]:
+        raise RuntimeError("Student Manager implementation evidence missing from registry")
+    print("PASS  student manager migration is additive/idempotent; unique enrollment, workspace isolation, progress constraints and registry evidence verified")
 finally:
     v2.close()
