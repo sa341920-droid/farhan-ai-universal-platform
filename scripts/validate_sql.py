@@ -846,5 +846,35 @@ try:
     if not campaign_module or campaign_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in campaign_module[1:5]) or not campaign_module[5]:
         raise RuntimeError("Campaign Planner implementation evidence missing from registry")
     print("PASS  campaign planner migration is additive/idempotent; budget constraints, assignee and workspace isolation verified")
+    # SEO metadata manager keeps unique, workspace-scoped page metadata records.
+    seo_migration = (root / "migrations/0119_seo_manager.sql").read_text(encoding="utf-8")
+    before_seo = tables(v2)
+    v2.executescript(seo_migration)
+    after_seo = tables(v2)
+    v2.executescript(seo_migration)
+    if before_seo == after_seo or after_seo != tables(v2):
+        raise RuntimeError("SEO manager migration unexpectedly changed schema or is not idempotent")
+    required_seo = {"id","workspace_id","page_path","title","meta_description","keywords_json","canonical_url","robots","og_title","og_description","status","created_by","created_at","updated_at"}
+    if not required_seo <= columns(v2,"v2_seo_pages"):
+        raise RuntimeError("SEO page schema columns missing")
+    v2.execute("INSERT INTO v2_seo_pages(id,workspace_id,page_path,title,created_by) VALUES('seo-a',?,'/products/mobile-cover','Mobile Covers','test-owner-a')",(owner_a_workspace,))
+    duplicate_seo_path_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_seo_pages(id,workspace_id,page_path,title,created_by) VALUES('seo-duplicate',?,'/products/mobile-cover','Duplicate','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_seo_path_rejected=True
+    if not duplicate_seo_path_rejected:
+        raise RuntimeError("Duplicate SEO page path was not rejected")
+    invalid_seo_robots_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_seo_pages(id,workspace_id,page_path,title,robots,created_by) VALUES('seo-invalid',?,'/bad','Bad','secret','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_seo_robots_rejected=True
+    if not invalid_seo_robots_rejected:
+        raise RuntimeError("SEO robots directive CHECK constraint did not reject invalid value")
+    seo_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='seo_manager'").fetchone()
+    if not seo_module or seo_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in seo_module[1:5]) or not seo_module[5]:
+        raise RuntimeError("SEO Manager implementation evidence missing from registry")
+    print("PASS  SEO manager migration is idempotent; page path uniqueness, robots constraints and registry evidence verified")
 finally:
     v2.close()
