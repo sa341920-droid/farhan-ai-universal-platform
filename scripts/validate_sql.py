@@ -515,5 +515,43 @@ try:
     if not wholesale_module or wholesale_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in wholesale_module[1:5]) or not wholesale_module[5]:
         raise RuntimeError("Wholesale Pricing Manager implementation evidence missing from registry")
     print("PASS  wholesale pricing migration is additive/idempotent; quantity uniqueness, product workspace isolation and registry evidence verified")
+    # Gift card issuance and redemption are atomic, tenant-scoped and balance constrained.
+    gift_migration = (root / "migrations/0110_gift_card_manager.sql").read_text(encoding="utf-8")
+    before_gifts = tables(v2)
+    v2.executescript(gift_migration)
+    after_gifts = tables(v2)
+    v2.executescript(gift_migration)
+    if before_gifts == after_gifts or after_gifts != tables(v2):
+        raise RuntimeError("Gift card migration missing tables or is not idempotent")
+    required_gift = {"id","workspace_id","customer_id","code_hash","code_hint","initial_balance","balance","status","expires_at","created_by","created_at","updated_at"}
+    required_gift_tx = {"id","workspace_id","gift_card_id","transaction_type","amount","reference","notes","created_by","created_at"}
+    if not required_gift <= columns(v2,"v2_gift_cards") or not required_gift_tx <= columns(v2,"v2_gift_card_transactions"):
+        raise RuntimeError("Gift card schema columns missing")
+    v2.execute("INSERT INTO v2_gift_cards(id,workspace_id,code_hash,code_hint,initial_balance,balance,created_by) VALUES('gift-a',?,'hash-a','1234',500,500,'test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_gift_card_transactions(id,workspace_id,gift_card_id,transaction_type,amount,created_by) VALUES('gift-tx-a',?,'gift-a','redeem',200,'test-owner-a')",(owner_a_workspace,))
+    gift_balance=v2.execute("SELECT balance,status FROM v2_gift_cards WHERE id='gift-a'").fetchone()
+    if gift_balance != (300.0,"active"):
+        raise RuntimeError("Gift card redemption trigger did not deduct the balance correctly")
+    insufficient_gift_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_gift_card_transactions(id,workspace_id,gift_card_id,transaction_type,amount,created_by) VALUES('gift-tx-bad',?,'gift-a','redeem',400,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        insufficient_gift_rejected=True
+    if not insufficient_gift_rejected:
+        raise RuntimeError("Gift card redemption accepted an amount above remaining balance")
+    cross_workspace_gift_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_gift_card_transactions(id,workspace_id,gift_card_id,transaction_type,amount,created_by) VALUES('gift-tx-foreign',?,'gift-a','redeem',50,'test-owner-b')",(owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_gift_rejected=True
+    if not cross_workspace_gift_rejected:
+        raise RuntimeError("Gift card redemption accepted a card from another workspace")
+    v2.execute("INSERT INTO v2_gift_card_transactions(id,workspace_id,gift_card_id,transaction_type,amount,created_by) VALUES('gift-tx-final',?,'gift-a','redeem',300,'test-owner-a')",(owner_a_workspace,))
+    if v2.execute("SELECT balance,status FROM v2_gift_cards WHERE id='gift-a'").fetchone() != (0.0,"redeemed"):
+        raise RuntimeError("Fully redeemed gift card was not closed automatically")
+    gift_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='gift_card_manager'").fetchone()
+    if not gift_module or gift_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in gift_module[1:5]) or not gift_module[5]:
+        raise RuntimeError("Gift Card Manager implementation evidence missing from registry")
+    print("PASS  gift card migration is additive/idempotent; redemption trigger, balance protection, workspace isolation and registry evidence verified")
 finally:
     v2.close()
