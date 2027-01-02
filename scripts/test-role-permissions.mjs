@@ -27,7 +27,7 @@ test("automation and system settings APIs enforce their role permission keys",as
  const automation=await readFile(new URL("../functions/api/v2/automation-controls.js",import.meta.url),"utf8");
  const retries=await readFile(new URL("../functions/api/v2/retry-manager.js",import.meta.url),"utf8");
  const settings=await readFile(new URL("../functions/api/v2/system-settings.js",import.meta.url),"utf8");
- assert.match(automation,/requireWorkspacePermission[\\s\\S]*automation\\.manage/);
- assert.match(retries,/requireWorkspacePermission[\\s\\S]*automation\\.manage/);
- assert.match(settings,/requireWorkspacePermission[\\s\\S]*settings\\.manage/);
+ assert.ok(automation.includes("requireWorkspacePermission")&&automation.includes('"automation.manage"'));
+ assert.ok(retries.includes("requireWorkspacePermission")&&retries.includes('"automation.manage"'));
+ assert.ok(settings.includes("requireWorkspacePermission")&&settings.includes('"settings.manage"'));
 });
