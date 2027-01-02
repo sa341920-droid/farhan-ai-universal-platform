@@ -14,7 +14,7 @@ export async function onRequestPost({request,env}){
  const a=await requireUser(request,env);if(a.response)return a.response;
  const w=await requireWorkspace(request,env,a.user);if(w.response)return w.response;
  const denied=requireWorkspaceWrite(w);if(denied)return denied;
- const b=await body(request),platform=text(b?.platform||"general",20),author=text(b?.authorName,160),comment=text(b?.commentText,4000),externalId=text(b?.externalCommentId,180),handle=text(b?.authorHandle,120),postUrl=text(b?.postUrl,500);
+ const b=await body(request),platform=text(b?.platform||"general",20),author=text(b?.authorName,160),comment=text(b?.commentText,4000),externalId=text(b?.externalCommentId,180)||null,handle=text(b?.authorHandle,120),postUrl=text(b?.postUrl,500);
  if(!platforms.has(platform)||!author||!comment)return fail("Valid platform, author name and comment text are required");
  const cid=id();
  try{await env.DB.prepare("INSERT INTO v2_social_comments(id,workspace_id,platform,external_comment_id,author_name,author_handle,comment_text,post_url,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(cid,w.workspaceId,platform,externalId,author,handle,comment,postUrl,a.user.id).run()}
