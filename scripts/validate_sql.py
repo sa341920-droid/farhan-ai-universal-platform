@@ -478,5 +478,42 @@ try:
     if not health_module or health_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in health_module[1:5]) or not health_module[5]:
         raise RuntimeError("System Health Dashboard implementation evidence missing from registry")
     print("PASS  system health registry migration is idempotent and implementation evidence is present")
+    # Wholesale pricing tiers are workspace-scoped and enforce unique quantity breaks.
+    wholesale_migration = (root / "migrations/0109_wholesale_pricing_manager.sql").read_text(encoding="utf-8")
+    before_wholesale = tables(v2)
+    v2.executescript(wholesale_migration)
+    after_wholesale = tables(v2)
+    v2.executescript(wholesale_migration)
+    if before_wholesale == after_wholesale or after_wholesale != tables(v2):
+        raise RuntimeError("Wholesale pricing migration missing table or is not idempotent")
+    required_wholesale = {"id","workspace_id","product_id","min_quantity","unit_price","active","created_by","created_at","updated_at"}
+    if not required_wholesale <= columns(v2,"v2_wholesale_price_tiers"):
+        raise RuntimeError("Wholesale pricing columns missing")
+    v2.execute("INSERT INTO v2_wholesale_price_tiers(id,workspace_id,product_id,min_quantity,unit_price,created_by) VALUES('wholesale-a',?,'product-a',5,90,'test-owner-a')",(owner_a_workspace,))
+    duplicate_wholesale_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_wholesale_price_tiers(id,workspace_id,product_id,min_quantity,unit_price,created_by) VALUES('wholesale-duplicate',?,'product-a',5,85,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_wholesale_rejected=True
+    if not duplicate_wholesale_rejected:
+        raise RuntimeError("Duplicate wholesale quantity tier was not rejected")
+    cross_workspace_wholesale_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_wholesale_price_tiers(id,workspace_id,product_id,min_quantity,unit_price,created_by) VALUES('wholesale-foreign',?,'product-b',10,80,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_wholesale_rejected=True
+    if not cross_workspace_wholesale_rejected:
+        raise RuntimeError("Wholesale tier trigger accepted a product from another workspace")
+    invalid_wholesale_quantity_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_wholesale_price_tiers(id,workspace_id,product_id,min_quantity,unit_price,created_by) VALUES('wholesale-invalid',?,'product-a',1,90,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_wholesale_quantity_rejected=True
+    if not invalid_wholesale_quantity_rejected:
+        raise RuntimeError("Wholesale minimum quantity CHECK constraint did not reject 1")
+    wholesale_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='wholesale_pricing_manager'").fetchone()
+    if not wholesale_module or wholesale_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in wholesale_module[1:5]) or not wholesale_module[5]:
+        raise RuntimeError("Wholesale Pricing Manager implementation evidence missing from registry")
+    print("PASS  wholesale pricing migration is additive/idempotent; quantity uniqueness, product workspace isolation and registry evidence verified")
 finally:
     v2.close()
