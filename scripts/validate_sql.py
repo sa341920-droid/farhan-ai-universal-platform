@@ -1357,5 +1357,28 @@ try:
     if not audit_module or audit_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in audit_module[1:5]) or not audit_module[5]:
         raise RuntimeError("Audit Log Viewer implementation evidence missing from registry")
     print("PASS  audit log viewer read index and registry evidence verified")
+    # AI daily/monthly budget controls are workspace scoped and indexed.
+    ai_budget_migration = (root / "migrations/0136_ai_budget_controls.sql").read_text(encoding="utf-8")
+    before_ai_budgets = tables(v2)
+    v2.executescript(ai_budget_migration)
+    after_ai_budgets = tables(v2)
+    v2.executescript(ai_budget_migration)
+    if before_ai_budgets == after_ai_budgets or after_ai_budgets != tables(v2):
+        raise RuntimeError("AI budget migration missing table or is not idempotent")
+    required_ai_budget = {"id","workspace_id","period","budget_amount","currency","enabled","hard_limit_enabled","updated_by","created_at","updated_at"}
+    if not required_ai_budget <= columns(v2,"v2_ai_budgets"):
+        raise RuntimeError("AI budget schema columns missing")
+    v2.execute("INSERT INTO v2_ai_budgets(id,workspace_id,period,budget_amount,updated_by) VALUES('ai-budget-a',?,'monthly',1000,'test-owner-a')",(owner_a_workspace,))
+    duplicate_ai_budget_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_ai_budgets(id,workspace_id,period,budget_amount,updated_by) VALUES('ai-budget-duplicate',?,'monthly',2000,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_ai_budget_rejected=True
+    if not duplicate_ai_budget_rejected:
+        raise RuntimeError("AI budget unique workspace/period constraint did not reject duplicate")
+    ai_budget_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='ai_budget_and_quota_controls'").fetchone()
+    if not ai_budget_module or ai_budget_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in ai_budget_module[1:5]) or not ai_budget_module[5]:
+        raise RuntimeError("AI Budget and Quota Controls implementation evidence missing from registry")
+    print("PASS  AI budget migration is additive/idempotent; unique workspace-period control and registry evidence verified")
 finally:
     v2.close()
