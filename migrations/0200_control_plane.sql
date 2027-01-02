@@ -23,9 +23,9 @@ CREATE INDEX IF NOT EXISTS idx_v2_workspace_feature_flags_enabled
 
 -- Only mark the two modules implemented after their schema and API are included in this change.
 UPDATE v2_module_registry
-SET status='IMPLEMENTED', frontend_status='PLANNED', backend_status='IMPLEMENTED',
-    database_status='IMPLEMENTED', integration_status='PLANNED',
+SET status='IN PROGRESS', frontend_status='IMPLEMENTED', backend_status='IMPLEMENTED',
+    database_status='IMPLEMENTED', integration_status='IN PROGRESS',
     permission_status='IMPLEMENTED',
-    test_evidence='migrations/0200_control_plane.sql; functions/api/v2/control-plane.js; scripts/test-control-plane.mjs',
+    test_evidence='migrations/0200_control_plane.sql; functions/api/v2/control-plane.js; public/app.js; scripts/test-control-plane.mjs; global enforcement and feature consumers pending',
     updated_at=CURRENT_TIMESTAMP
 WHERE module_key IN ('emergency_stop','feature_enable_disable_manager');
