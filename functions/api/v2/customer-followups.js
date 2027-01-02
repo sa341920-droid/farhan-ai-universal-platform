@@ -30,10 +30,12 @@ export async function onRequestPatch({request,env}){
  const a=await requireUser(request,env);if(a.response)return a.response;
  const w=await requireWorkspace(request,env,a.user);if(w.response)return w.response;
  const denied=requireWorkspaceWrite(w);if(denied)return denied;
- const b=await body(request),fid=text(b?.id,64),status=text(b?.status,20),notes=text(b?.notes,2000),due=dueDate(b?.dueAt);
+ const b=await body(request),fid=text(b?.id,64),status=text(b?.status,20);
+ const hasNotes=Object.hasOwn(b||{},"notes"),notes=text(b?.notes,2000);
+ const hasDue=Object.hasOwn(b||{},"dueAt"),due=hasDue?dueDate(b?.dueAt):null;
  if(!fid||!statuses.has(status))return fail("Follow-up id and valid status are required");
  if(due===false)return fail("Invalid due date");
- const r=await env.DB.prepare("UPDATE v2_customer_followups SET status=?,notes=?,due_at=?,completed_at=CASE WHEN ?='completed' THEN CURRENT_TIMESTAMP ELSE NULL END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(status,notes,due,status,fid,w.workspaceId).run();
+ const r=await env.DB.prepare("UPDATE v2_customer_followups SET status=?,notes=CASE WHEN ?=1 THEN ? ELSE notes END,due_at=CASE WHEN ?=1 THEN ? ELSE due_at END,completed_at=CASE WHEN ?='completed' THEN CURRENT_TIMESTAMP ELSE NULL END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(status,hasNotes?1:0,notes,hasDue?1:0,due,status,fid,w.workspaceId).run();
  if(!(r.meta?.changes>0))return fail("Follow-up not found",404);
  await audit(env,a.user.id,"customer_followup.update","customer_followup",fid);
  return json({ok:true,id:fid,status});
