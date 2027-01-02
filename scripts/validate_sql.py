@@ -452,5 +452,19 @@ try:
     if not appointment_module or appointment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in appointment_module[1:5]) or not appointment_module[5]:
         raise RuntimeError("Appointment Scheduler implementation evidence missing from registry")
     print("PASS  appointment scheduler migration is additive/idempotent; workspace isolation, customer ownership, time-range constraints and module evidence verified")
+    # Workspace global search registry update is idempotent and retains the 200-module catalogue.
+    global_search_migration = (root / "migrations/0107_workspace_global_search.sql").read_text(encoding="utf-8")
+    before_global_search = tables(v2)
+    v2.executescript(global_search_migration)
+    after_global_search = tables(v2)
+    v2.executescript(global_search_migration)
+    if before_global_search != after_global_search or after_global_search != tables(v2):
+        raise RuntimeError("Global Search migration unexpectedly changed schema or is not idempotent")
+    global_search_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='global_search'").fetchone()
+    if not global_search_module or global_search_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in global_search_module[1:5]) or not global_search_module[5]:
+        raise RuntimeError("Global Search implementation evidence missing from registry")
+    if v2.execute("SELECT COUNT(*) FROM v2_module_registry").fetchone()[0] != 200:
+        raise RuntimeError("Global Search migration changed the 200-module registry size")
+    print("PASS  global search registry migration is idempotent; module evidence and 200-module catalogue verified")
 finally:
     v2.close()
