@@ -1,0 +1,3 @@
+PRAGMA foreign_keys = ON;
+CREATE INDEX IF NOT EXISTS idx_v2_financial_forecast ON v2_financial_transactions(workspace_id,transaction_date,currency,direction,verified,payment_status);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped revenue forecasting derived only from verified received income and verified paid expenses, currency-separated monthly history and arithmetic mean of selected-period months; explicit no-data and estimate limitations, read-only UI and automated tests; migration 0070.',updated_at=CURRENT_TIMESTAMP WHERE module_key='revenue_forecasting';
