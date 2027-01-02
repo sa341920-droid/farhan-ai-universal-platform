@@ -1,0 +1,3 @@
+PRAGMA foreign_keys = ON;
+CREATE INDEX IF NOT EXISTS idx_v2_ad_spend_budget_tracker ON v2_ad_spend_entries(workspace_id,campaign_id,spend_date,currency);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped campaign budget utilization report derived from planned budgets and manually recorded spend, remaining budget, overspend flags, elapsed-day average and optional end-date pace projection; read-only API, index, UI and automated tests; migration 0073. No ad platform spend is fetched.',updated_at=CURRENT_TIMESTAMP WHERE module_key='ad_budget_tracker';
