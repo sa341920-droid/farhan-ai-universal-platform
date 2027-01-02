@@ -84,11 +84,34 @@ async function permissionsPage(){
  $("#savePermission").onclick=async()=>{try{const d=await api("v2/role-permissions",{method:"POST",body:JSON.stringify({role:$("#permissionRole").value,permission_key:$("#permissionKey").value,allowed:$("#permissionAllowed").value==="true"})});result.textContent=d.role+" · "+d.permission_key+" override save ho gaya.";await refresh()}catch(e){result.textContent=e.message}};
  await refresh();
 }
-async function show(name){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));if(name==="overview")return overview();
+
+async function auditLogPage(){
+ view.innerHTML=`<div class="stack">
+  <article class="card"><h2>Workspace Audit Log</h2><p class="muted">Sirf workspace owner/admin dekh sakte hain. Yeh records migration 0207 ke baad record hue workspace actions dikhate hain; purane global records ko workspace ke saath reliably link nahi kiya ja sakta.</p><div class="row"><input id="auditAction" class="field" placeholder="Action filter (optional)"><input id="auditEntity" class="field" placeholder="Entity type (optional)"></div><button class="btn primary" id="loadAudit">Refresh audit history</button><div id="auditResult" class="muted"></div></article>
+  <article class="card"><h3>Recent events</h3><div id="auditEvents" class="stack">Loading…</div><button class="btn" id="auditMore">Load older events</button></article>
+ </div>`;
+ let offset=0;const limit=50,list=$("#auditEvents"),status=$("#auditResult");
+ async function load(reset=false){
+  if(reset){offset=0;list.innerHTML=""}
+  try{
+   const params=new URLSearchParams({limit:String(limit),offset:String(offset)});
+   const action=$("#auditAction").value.trim(),entity=$("#auditEntity").value.trim();
+   if(action)params.set("action",action);if(entity)params.set("entity_type",entity);
+   const d=await api("v2/audit-log?"+params.toString());
+   const rows=d.events||[];
+   const html=rows.map(x=>`<div class="item"><b>${esc(x.action)}</b><div class="muted">${esc(x.entity_type||"—")} · ${esc(x.entity_id||"—")} · User ${esc(x.user_id)}</div><small>${esc(x.created_at)}</small></div>`).join("");
+   if(reset)list.innerHTML=html||'<p class="muted">Abhi koi workspace audit event nahi.</p>';else list.insertAdjacentHTML("beforeend",html);
+   offset+=rows.length;$("#auditMore").hidden=rows.length<limit;
+   status.textContent=`Loaded ${offset} events. ${d.note||""}`;
+  }catch(e){status.textContent=e.message;if(reset)list.innerHTML=""}
+ }
+ $("#loadAudit").onclick=()=>load(true);$("#auditMore").onclick=()=>load(false);await load(true);
+}
+\nasync function show(name){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));if(name==="overview")return overview();
 if(name==="settings"){await settingsPage();return;}
 if(name==="retries"){await retriesPage();return;}
 if(name==="automation"){await automationPage();return;}
-if(name==="permissions"){await permissionsPage();return;}
+if(name==="permissions"){await permissionsPage();return;}\nif(name==="audit"){await auditLogPage();return;}
 if(name==="assistant"){form("AI Assistant",`<textarea id="message" class="field" rows="4" placeholder="Ask FARHAN AI…"></textarea>`,"Send message",async()=>{const out=$("#result");const input=$("#message");const original=input.value.trim();if(!original){out.textContent="Please enter a message.";return}let fullAnswer="";async function ask(message,continuing=false){out.textContent=continuing?"Continuing…":"Thinking…";const oldButton=$("#continueAnswer");if(oldButton)oldButton.remove();try{const d=await api("chat",{method:"POST",body:JSON.stringify({message})});const answer=d.answer||JSON.stringify(d);fullAnswer=continuing?fullAnswer+"\n\n"+answer:answer;out.innerHTML=(d.provider?"<p><strong>Provider:</strong> "+esc(d.provider)+"</p>":"")+markdownToHtml(fullAnswer)+(d.failoverTried?.length?"<p><strong>Fallback attempts:</strong> "+esc(d.failoverTried.map(x=>x.provider+": "+x.error).join(" | "))+"</p>":"");const next=$("#continueAnswer");if(d.truncated===true){const button=document.createElement("button");button.id="continueAnswer";button.className="btn";button.textContent="Continue response";button.style.marginTop="10px";button.onclick=()=>ask("Continue the following answer from exactly where it stopped. Do not repeat earlier content. Keep the same language and accuracy rules.\n\nOriginal request: "+original+"\n\nPrevious answer:\n"+fullAnswer,true);out.parentNode.appendChild(button)}else if(next)next.remove()}catch(e){out.textContent=e.message}}await ask(original)});return}
 if(name==="tasks"){await listPage("tasks","Task manager",`<input id="title" class="field" placeholder="Task title"><textarea id="description" class="field" placeholder="Description"></textarea>`,"Add task",async()=>{try{await api("tasks",{method:"POST",body:JSON.stringify({title:$("#title").value,description:$("#description").value})});show("tasks")}catch(e){$("#result").textContent=e.message}});return}
 if(name==="customers"){await listPage("customers","Customers",`<input id="name" class="field" placeholder="Customer name"><input id="phone" class="field" placeholder="Phone"><input id="email" class="field" placeholder="Email">`,"Add customer",async()=>{try{await api("customers",{method:"POST",body:JSON.stringify({name:$("#name").value,phone:$("#phone").value,email:$("#email").value})});show("customers")}catch(e){$("#result").textContent=e.message}});return}
