@@ -1,4 +1,4 @@
-import {json,fail,body,id,requireUser,requireWorkspace,requireWorkspacePermission,requireFeature,audit} from "../../_v2/shared.js";
+import {json,fail,body,id,requireUser,requireWorkspace,requireWorkspacePermission,requireFeature,audit,workspaceAudit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const KEY=/^[a-z][a-z0-9_.-]{1,99}$/;
@@ -32,7 +32,7 @@ export async function onRequestPost({request,env}){
     if(!Number.isFinite(runAt)||runAt<Date.now()-60000)return fail("run_at must be a valid future timestamp",400);
     const taskId=id(),idem=data.idempotency_key?String(data.idempotency_key).slice(0,120):null;
     await env.DB.prepare("INSERT INTO v2_scheduled_tasks(id,workspace_id,task_type,payload_json,run_at,idempotency_key,created_by) VALUES(?,?,?,?,?,?,?)").bind(taskId,ctx.workspaceId,data.task_type,JSON.stringify(data.payload||{}),new Date(runAt).toISOString(),idem,ctx.user.id).run();
-    await audit(env,ctx.user.id,"scheduled_task_created","scheduled_task",taskId);
+    await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"scheduled_task_created","scheduled_task",taskId);
     return json({ok:true,id:taskId,status:"pending",execution:"not_configured"});
   }
   if(data.action==="create_trigger"){
@@ -41,7 +41,7 @@ export async function onRequestPost({request,env}){
     if(!validJsonObject(data.conditions||{}))return fail("conditions must be a JSON object",400);
     const triggerId=id();
     await env.DB.prepare("INSERT INTO v2_event_triggers(id,workspace_id,event_key,conditions_json,action_key,enabled,created_by) VALUES(?,?,?,?,?,?,?)").bind(triggerId,ctx.workspaceId,data.event_key,JSON.stringify(data.conditions||{}),data.action_key,data.enabled===true?1:0,ctx.user.id).run();
-    await audit(env,ctx.user.id,"event_trigger_created","event_trigger",triggerId);
+    await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"event_trigger_created","event_trigger",triggerId);
     return json({ok:true,id:triggerId,enabled:data.enabled===true});
   }
   if(data.action==="create_webhook"){
@@ -50,7 +50,7 @@ export async function onRequestPost({request,env}){
     if(!validHttpsUrl(String(data.endpoint_url||"")))return fail("endpoint_url must be a valid HTTPS URL",400);
     const webhookId=id();
     await env.DB.prepare("INSERT INTO v2_webhook_subscriptions(id,workspace_id,event_key,endpoint_url,status,created_by) VALUES(?,?,?,?,?,?)").bind(webhookId,ctx.workspaceId,data.event_key,data.endpoint_url,"disabled",ctx.user.id).run();
-    await audit(env,ctx.user.id,"webhook_subscription_created","webhook",webhookId);
+    await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"webhook_subscription_created","webhook",webhookId);
     return json({ok:true,id:webhookId,status:"disabled",delivery:"not_configured"});
   }
   return fail("Unsupported action. Use schedule_task, create_trigger or create_webhook.",400);
