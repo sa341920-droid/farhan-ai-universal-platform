@@ -806,5 +806,45 @@ try:
     if not instructor_module or instructor_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in instructor_module[1:5]) or not instructor_module[5]:
         raise RuntimeError("Teacher/Instructor Manager implementation evidence missing from registry")
     print("PASS  instructor manager migration is additive/idempotent; profile uniqueness, assignment roles, workspace isolation and registry evidence verified")
+    # Campaign planner enforces workspace-owned campaigns and active workspace assignees.
+    campaigns_migration = (root / "migrations/0118_campaign_planner.sql").read_text(encoding="utf-8")
+    before_campaigns = tables(v2)
+    v2.executescript(campaigns_migration)
+    after_campaigns = tables(v2)
+    v2.executescript(campaigns_migration)
+    if before_campaigns == after_campaigns or after_campaigns != tables(v2):
+        raise RuntimeError("Campaign planner migration missing tables or is not idempotent")
+    required_campaign = {"id","workspace_id","name","objective","target_audience","channels_json","start_date","end_date","budget_limit","currency","status","created_by","created_at","updated_at"}
+    required_campaign_task = {"id","workspace_id","campaign_id","title","description","due_at","status","assigned_to","created_by","created_at","updated_at"}
+    if not required_campaign <= columns(v2,"v2_campaign_plans") or not required_campaign_task <= columns(v2,"v2_campaign_tasks"):
+        raise RuntimeError("Campaign planner schema columns missing")
+    v2.execute("INSERT INTO v2_campaign_plans(id,workspace_id,name,budget_limit,created_by) VALUES('campaign-a',?,'Campaign A',1000,'test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_campaign_plans(id,workspace_id,name,budget_limit,created_by) VALUES('campaign-b',?,'Campaign B',500,'test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_campaign_tasks(id,workspace_id,campaign_id,title,assigned_to,created_by) VALUES('campaign-task-a',?,'campaign-a','Prepare campaign','test-owner-a','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_campaign_task_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_campaign_tasks(id,workspace_id,campaign_id,title,created_by) VALUES('campaign-task-foreign',?,'campaign-b','Foreign task','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_campaign_task_rejected=True
+    if not cross_workspace_campaign_task_rejected:
+        raise RuntimeError("Campaign task trigger accepted a campaign from another workspace")
+    inactive_campaign_assignee_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_campaign_tasks(id,workspace_id,campaign_id,title,assigned_to,created_by) VALUES('campaign-task-assignee',?,'campaign-a','Bad assignee','test-owner-b','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        inactive_campaign_assignee_rejected=True
+    if not inactive_campaign_assignee_rejected:
+        raise RuntimeError("Campaign task trigger accepted a user outside the workspace")
+    invalid_campaign_budget_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_campaign_plans(id,workspace_id,name,budget_limit,created_by) VALUES('campaign-invalid',?,'Invalid',-1,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_campaign_budget_rejected=True
+    if not invalid_campaign_budget_rejected:
+        raise RuntimeError("Campaign budget CHECK constraint did not reject negative budget")
+    campaign_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='campaign_planner'").fetchone()
+    if not campaign_module or campaign_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in campaign_module[1:5]) or not campaign_module[5]:
+        raise RuntimeError("Campaign Planner implementation evidence missing from registry")
+    print("PASS  campaign planner migration is additive/idempotent; budget constraints, assignee and workspace isolation verified")
 finally:
     v2.close()
