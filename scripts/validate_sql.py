@@ -1014,5 +1014,37 @@ try:
     if not comment_module or comment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in comment_module[1:5]) or not comment_module[5]:
         raise RuntimeError("Comment Manager implementation evidence missing from registry")
     print("PASS  comment manager migration is additive/idempotent; nullable external IDs, moderation states, reply workspace isolation and registry evidence verified")
+    # Newsletter manager stores subscribers and drafts without invoking external email delivery.
+    newsletter_migration = (root / "migrations/0125_newsletter_manager.sql").read_text(encoding="utf-8")
+    before_newsletter = tables(v2)
+    v2.executescript(newsletter_migration)
+    after_newsletter = tables(v2)
+    v2.executescript(newsletter_migration)
+    if before_newsletter == after_newsletter or after_newsletter != tables(v2):
+        raise RuntimeError("Newsletter manager migration missing tables or is not idempotent")
+    required_subscriber = {"id","workspace_id","email","full_name","source","status","subscribed_at","updated_at"}
+    required_newsletter = {"id","workspace_id","subject","preview_text","body_text","status","scheduled_at","created_by","created_at","updated_at"}
+    if not required_subscriber <= columns(v2,"v2_newsletter_subscribers") or not required_newsletter <= columns(v2,"v2_newsletters"):
+        raise RuntimeError("Newsletter manager schema columns missing")
+    v2.execute("INSERT INTO v2_newsletter_subscribers(id,workspace_id,email,full_name) VALUES('subscriber-a',?,'subscriber@example.test','Subscriber A')",(owner_a_workspace,))
+    duplicate_subscriber_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_newsletter_subscribers(id,workspace_id,email) VALUES('subscriber-duplicate',?,'subscriber@example.test')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_subscriber_rejected=True
+    if not duplicate_subscriber_rejected:
+        raise RuntimeError("Duplicate newsletter subscriber email was not rejected")
+    v2.execute("INSERT INTO v2_newsletters(id,workspace_id,subject,body_text,created_by) VALUES('newsletter-a',?,'Monthly Update','Hello','test-owner-a')",(owner_a_workspace,))
+    invalid_newsletter_status_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_newsletters(id,workspace_id,subject,body_text,status,created_by) VALUES('newsletter-invalid',?,'Bad','Body','sent','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_newsletter_status_rejected=True
+    if not invalid_newsletter_status_rejected:
+        raise RuntimeError("Newsletter status CHECK constraint did not reject invalid status")
+    newsletter_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='newsletter_manager'").fetchone()
+    if not newsletter_module or newsletter_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in newsletter_module[1:5]) or not newsletter_module[5]:
+        raise RuntimeError("Newsletter Manager implementation evidence missing from registry")
+    print("PASS  newsletter manager migration is additive/idempotent; subscriber uniqueness, draft lifecycle constraints and registry evidence verified")
 finally:
     v2.close()
