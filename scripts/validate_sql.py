@@ -1099,5 +1099,38 @@ try:
     if not thumbnail_module or thumbnail_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in thumbnail_module[1:5]) or not thumbnail_module[5]:
         raise RuntimeError("Thumbnail Brief Creator implementation evidence missing from registry")
     print("PASS  thumbnail brief migration is additive/idempotent; platform/aspect ratio constraints and registry evidence verified")
+    # Content repurposing source library and variants enforce workspace ownership.
+    repurpose_migration = (root / "migrations/0128_content_repurposing.sql").read_text(encoding="utf-8")
+    before_repurpose = tables(v2)
+    v2.executescript(repurpose_migration)
+    after_repurpose = tables(v2)
+    v2.executescript(repurpose_migration)
+    if before_repurpose == after_repurpose or after_repurpose != tables(v2):
+        raise RuntimeError("Content repurposing migration missing tables or is not idempotent")
+    required_source = {"id","workspace_id","title","source_type","source_text","source_url","created_by","created_at","updated_at"}
+    required_variant = {"id","workspace_id","source_id","platform","title","content_text","hashtags_json","status","created_by","created_at","updated_at"}
+    if not required_source <= columns(v2,"v2_content_sources") or not required_variant <= columns(v2,"v2_content_variants"):
+        raise RuntimeError("Content repurposing schema columns missing")
+    v2.execute("INSERT INTO v2_content_sources(id,workspace_id,title,source_type,source_text,created_by) VALUES('content-source-a',?,'Article A','article','Original content','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_content_sources(id,workspace_id,title,source_type,source_text,created_by) VALUES('content-source-b',?,'Article B','article','Other content','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_content_variants(id,workspace_id,source_id,platform,title,content_text,created_by) VALUES('content-variant-a',?,'content-source-a','instagram','Caption A','Adapted copy','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_variant_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_content_variants(id,workspace_id,source_id,platform,title,content_text,created_by) VALUES('content-variant-foreign',?,'content-source-b','facebook','Foreign','Text','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_variant_rejected=True
+    if not cross_workspace_variant_rejected:
+        raise RuntimeError("Content variant trigger accepted source from another workspace")
+    invalid_variant_platform_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_content_variants(id,workspace_id,source_id,platform,title,content_text,created_by) VALUES('content-variant-invalid',?,'content-source-a','unknown','Bad','Text','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_variant_platform_rejected=True
+    if not invalid_variant_platform_rejected:
+        raise RuntimeError("Content variant platform CHECK constraint did not reject invalid platform")
+    repurpose_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='content_repurposing_tool'").fetchone()
+    if not repurpose_module or repurpose_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in repurpose_module[1:5]) or not repurpose_module[5]:
+        raise RuntimeError("Content Repurposing Tool implementation evidence missing from registry")
+    print("PASS  content repurposing migration is additive/idempotent; platform constraints and source workspace isolation verified")
 finally:
     v2.close()
