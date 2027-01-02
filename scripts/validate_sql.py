@@ -1161,7 +1161,7 @@ try:
         cross_workspace_rental_rejected=True
     if not cross_workspace_rental_rejected:
         raise RuntimeError("Rental booking trigger accepted asset from another workspace")
-    rental_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='rental_management'").fetchone()
+    rental_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='rental_manager'").fetchone()
     if not rental_module or rental_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in rental_module[1:5]) or not rental_module[5]:
         raise RuntimeError("Rental Manager implementation evidence missing from registry")
     print("PASS  rental manager migration is additive/idempotent; overlapping booking guard, workspace isolation and registry evidence verified")
