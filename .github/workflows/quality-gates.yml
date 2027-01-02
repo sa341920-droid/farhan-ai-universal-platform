@@ -2,7 +2,7 @@ name: FARHAN AI quality gates
 
 on:
   push:
-    branches: [main, github-readiness-2027-01-01, security-access-control-2027-01-01, bundle-integration-2027-01-01]
+    branches: [main, github-readiness-2027-01-01, security-access-control-2027-01-01, bundle-integration-2027-01-01, implementation-control-plane-2027-01-02]
   pull_request:
     branches: [main]
   workflow_dispatch:
