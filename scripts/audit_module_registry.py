@@ -1,6 +1,5 @@
 from pathlib import Path
 import re
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 files = sorted((ROOT / "migrations").glob("[0-9][0-9][0-9][0-9]_*.sql"))
@@ -20,19 +19,21 @@ for key, name in seed_pattern.findall(registry_source):
 if len(modules) != 200:
     raise SystemExit(f"FAIL expected 200 seeded modules, found {len(modules)}")
 
-update_pattern = re.compile(r"UPDATE\s+v2_module_registry\b[\s\S]*?;", re.IGNORECASE)
+# Capture through the module_key WHERE clause, not the first semicolon:
+# test_evidence strings legitimately contain semicolons.
+update_pattern = re.compile(
+    r"UPDATE\s+v2_module_registry\b([\s\S]*?)\bWHERE\s+module_key\b([\s\S]*?);",
+    re.IGNORECASE,
+)
 status_pattern = re.compile(r"\bstatus\s*=\s*'([^']+)'", re.IGNORECASE)
 for path in files:
     source = path.read_text(encoding="utf-8")
-    for statement in update_pattern.findall(source):
-        status_match = status_pattern.search(statement)
+    for set_part, where_part in update_pattern.findall(source):
+        status_match = status_pattern.search(set_part)
         if not status_match:
             continue
         status = status_match.group(1).upper()
-        where_match = re.search(r"\bWHERE\b([\s\S]*)$", statement, re.IGNORECASE)
-        if not where_match:
-            continue
-        keys = re.findall(r"'([^']+)'", where_match.group(1))
+        keys = re.findall(r"'([^']+)'", where_part)
         for key in keys:
             if key in modules:
                 modules[key]["status"] = status
@@ -41,6 +42,11 @@ allowed = {"PLANNED", "IN PROGRESS", "IMPLEMENTED", "TESTED", "BLOCKED", "FAILED
 invalid = sorted({item["status"] for item in modules.values()} - allowed)
 if invalid:
     raise SystemExit("FAIL unknown module statuses: " + ", ".join(invalid))
+
+required_implemented = {"customer_database", "appointment_scheduler", "global_search", "system_health_dashboard"}
+missing_implemented = sorted(key for key in required_implemented if modules.get(key, {}).get("status") != "IMPLEMENTED")
+if missing_implemented:
+    raise SystemExit("FAIL expected implemented module evidence for: " + ", ".join(missing_implemented))
 
 counts = {status: sum(1 for item in modules.values() if item["status"] == status) for status in sorted(allowed)}
 print("FARHAN AI MODULE REGISTRY AUDIT")
