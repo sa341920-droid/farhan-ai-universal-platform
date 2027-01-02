@@ -876,5 +876,17 @@ try:
     if not seo_module or seo_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in seo_module[1:5]) or not seo_module[5]:
         raise RuntimeError("SEO Manager implementation evidence missing from registry")
     print("PASS  SEO manager migration is idempotent; page path uniqueness, robots constraints and registry evidence verified")
+    # Activity History is a read-only user-scoped view over existing audit rows.
+    activity_migration = (root / "migrations/0120_activity_history.sql").read_text(encoding="utf-8")
+    before_activity = tables(v2)
+    v2.executescript(activity_migration)
+    after_activity = tables(v2)
+    v2.executescript(activity_migration)
+    if before_activity != after_activity or after_activity != tables(v2):
+        raise RuntimeError("Activity History migration unexpectedly changed schema or is not idempotent")
+    activity_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='activity_history'").fetchone()
+    if not activity_module or activity_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in activity_module[1:5]) or not activity_module[5]:
+        raise RuntimeError("Activity History implementation evidence missing from registry")
+    print("PASS  activity history registry update is idempotent and user-scoped implementation evidence is present")
 finally:
     v2.close()
