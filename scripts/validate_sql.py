@@ -852,7 +852,7 @@ try:
     v2.executescript(seo_migration)
     after_seo = tables(v2)
     v2.executescript(seo_migration)
-    if before_seo != after_seo or after_seo != tables(v2):
+    if before_seo == after_seo or after_seo != tables(v2):
         raise RuntimeError("SEO manager migration unexpectedly changed schema or is not idempotent")
     required_seo = {"id","workspace_id","page_path","title","meta_description","keywords_json","canonical_url","robots","og_title","og_description","status","created_by","created_at","updated_at"}
     if not required_seo <= columns(v2,"v2_seo_pages"):
