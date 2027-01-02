@@ -26,6 +26,8 @@ jobs:
           python-version: "3.x"
       - name: Validate source, config and package metadata
         run: node scripts/validate.mjs
+      - name: Syntax-check browser application JavaScript
+        run: node --check public/app.js
       - name: Syntax-check all v2 API and shared JavaScript modules
         shell: bash
         run: |
