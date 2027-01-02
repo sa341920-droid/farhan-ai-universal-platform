@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import {hash} from "../functions/_v2/shared.js";
+import {onRequestGet,onRequestPost} from "../functions/api/v2/hook-intro-generator.js";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+async function invoke({role="manager",member=true,payload={topic:"Mobile photography",audience:"new creators",benefit:"better product photos",cta:"Follow for more",tone:"educational",platform:"youtube",language:"Roman Urdu"},method="POST"}={}){const token="hook-test",th=await hash(token),writes=[],queries=[];const env={DB:{prepare(sql){return{bind(...args){return{async first(){if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return args[0]===th?{id:"u1"}:null;if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return member?{id:"w1",role}:null;return null},async all(){queries.push({sql,args});return{results:[]}},async run(){writes.push({sql,args});return{meta:{changes:1}}}}}}}}};const request=new Request("https://app.example/api/v2/hook-intro-generator",{method,headers:{cookie:"farhan_v2_session=hook-test","content-type":"application/json","X-Workspace-Id":"w1"},...(method==="POST"?{body:JSON.stringify(payload)}:{})});return{response:await(method==="GET"?onRequestGet({request,env}):onRequestPost({request,env})),writes,queries}}
+test("manager generates and stores hooks and intros",async()=>{const{response,writes}=await invoke();const d=await response.json();assert.equal(response.status,201);assert.equal(d.hooks.length,3);assert.equal(d.intros.length,3);assert.match(writes[0].sql,/INSERT INTO v2_hook_intro_generations/)});
+test("viewer cannot generate",async()=>{const{response,writes}=await invoke({role:"viewer"});assert.equal(response.status,403);assert.equal(writes.length,0)});
+test("topic and audience are required",async()=>{const{response,writes}=await invoke({payload:{topic:"",audience:"people",benefit:"learn"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("invalid tone rejected",async()=>{const{response,writes}=await invoke({payload:{topic:"T",audience:"A",benefit:"B",tone:"random"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("history is workspace scoped",async()=>{const{response,queries}=await invoke({method:"GET"});assert.equal(response.status,200);assert.deepEqual(queries[0].args,["w1"])});
