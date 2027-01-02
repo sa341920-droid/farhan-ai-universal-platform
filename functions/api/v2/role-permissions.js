@@ -1,6 +1,6 @@
 import {json,fail,body,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
 const ROLES=new Set(["admin","manager","editor","viewer"]);
-const KEYS=new Set(["products.read","products.write","customers.read","customers.write","orders.read","orders.write","ledger.read","ledger.write","ledger.verify","automation.manage","settings.manage","team.manage"]);
+const KEYS=new Set(["products.read","products.write","customers.read","customers.write","orders.read","orders.write","ledger.read","ledger.write","ledger.verify","automation.manage","settings.manage"]);
 async function context(request,env){
  const auth=await requireUser(request,env);if(auth.response)return{response:auth.response};
  const access=await requireWorkspace(request,env,auth.user);if(access.response)return{response:access.response};
