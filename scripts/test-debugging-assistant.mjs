@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import {hash} from "../functions/_v2/shared.js";
+import {onRequestGet,onRequestPost} from "../functions/api/v2/debugging-assistant.js";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+async function invoke({role="manager",member=true,payload={summary:"API login failing",environment:"production",errorText:'Error: 401 Unauthorized. api_key=super-secret-value',context:"After deployment"},method="POST"}={}){const token="debug-assistant-test",th=await hash(token),writes=[],queries=[];const env={DB:{prepare(sql){return{bind(...args){return{async first(){if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return args[0]===th?{id:"u1"}:null;if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return member?{id:"w1",role}:null;return null},async all(){queries.push({sql,args});return{results:[]}},async run(){writes.push({sql,args});return{meta:{changes:1}}}}}}}}};const request=new Request("https://app.example/api/v2/debugging-assistant",{method,headers:{cookie:"farhan_v2_session=debug-assistant-test","content-type":"application/json","X-Workspace-Id":"w1"},...(method==="POST"?{body:JSON.stringify(payload)}:{})});return{response:await(method==="GET"?onRequestGet({request,env}):onRequestPost({request,env})),writes,queries}}
+test("assistant diagnoses auth failures and redacts API keys",async()=>{const{response,writes}=await invoke();const d=await response.json();assert.equal(response.status,201);assert.ok(d.findings.some(x=>x.rule==="AUTH-401"));assert.doesNotMatch(writes[0].args[4],/super-secret-value/);assert.match(writes[0].args[4],/REDACTED/)});
+test("viewer cannot save diagnostic report",async()=>{const{response,writes}=await invoke({role:"viewer"});assert.equal(response.status,403);assert.equal(writes.length,0)});
+test("short error rejected",async()=>{const{response,writes}=await invoke({payload:{errorText:"bad"}});assert.equal(response.status,400);assert.equal(writes.length,0)});
+test("unknown error returns general troubleshooting guidance",async()=>{const{response}=await invoke({payload:{errorText:"Unexpected condition in unknown component"}});const d=await response.json();assert.equal(response.status,201);assert.equal(d.findings[0].rule,"GEN-001")});
+test("history is workspace scoped",async()=>{const{response,queries}=await invoke({method:"GET"});assert.equal(response.status,200);assert.deepEqual(queries[0].args,["w1"])});
