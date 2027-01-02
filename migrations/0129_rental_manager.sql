@@ -69,4 +69,4 @@ UPDATE v2_module_registry
  database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='IMPLEMENTED',
  test_evidence='Workspace-scoped rentable asset inventory and bookings with rates/deposits, customer link, lifecycle states, date validation, overlapping booking protection and scripts/test-rental-manager.mjs; migration 0129.',
  updated_at=CURRENT_TIMESTAMP
- WHERE module_key='rental_management';
+ WHERE module_key='rental_manager';
