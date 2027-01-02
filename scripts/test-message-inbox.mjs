@@ -7,7 +7,7 @@ import {onRequestPost as sendMessage} from "../functions/api/v2/inbox-messages.j
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 async function invoke({role="manager",member=true,mode="thread",payload={subject:"Project update",message:"Please review the latest update.",recipientIds:["u2"]}}={}){
  const token="inbox-test",tokenHash=await hash(token),writes=[];
- const env={DB:{prepare(sql){return{bind(...args){return{
+ const env={DB:{prepare(sql){return{bind(...args){return{sql,values:args,
   async first(){
    if(sql.includes("FROM v2_sessions s JOIN v2_users u"))return args[0]===tokenHash?{id:"u1",email:"owner@example.test"}:null;
    if(sql.includes("FROM v2_workspace_members m JOIN v2_workspaces w"))return{id:"w1",name:"Workspace",slug:"workspace",role};
