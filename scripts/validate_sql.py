@@ -1076,5 +1076,28 @@ try:
     if not ad_module or ad_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in ad_module[1:5]) or not ad_module[5]:
         raise RuntimeError("Ad Creative Studio implementation evidence missing from registry")
     print("PASS  ad creative studio migration is additive/idempotent; platform and campaign workspace constraints verified")
+    # Thumbnail brief creator stores platform-specific visual briefs with valid aspect ratios.
+    thumbnail_migration = (root / "migrations/0127_thumbnail_brief_creator.sql").read_text(encoding="utf-8")
+    before_thumbnails = tables(v2)
+    v2.executescript(thumbnail_migration)
+    after_thumbnails = tables(v2)
+    v2.executescript(thumbnail_migration)
+    if before_thumbnails == after_thumbnails or after_thumbnails != tables(v2):
+        raise RuntimeError("Thumbnail brief migration missing table or is not idempotent")
+    required_thumbnail = {"id","workspace_id","title","platform","aspect_ratio","headline_text","visual_subject","style","color_notes","target_audience","prompt_text","status","created_by","created_at","updated_at"}
+    if not required_thumbnail <= columns(v2,"v2_thumbnail_briefs"):
+        raise RuntimeError("Thumbnail brief schema columns missing")
+    v2.execute("INSERT INTO v2_thumbnail_briefs(id,workspace_id,title,platform,aspect_ratio,visual_subject,created_by) VALUES('thumbnail-a',?,'YouTube Cover','youtube','16:9','Product close-up','test-owner-a')",(owner_a_workspace,))
+    invalid_thumbnail_ratio_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_thumbnail_briefs(id,workspace_id,title,platform,aspect_ratio,visual_subject,created_by) VALUES('thumbnail-invalid',?,'Bad','youtube','3:2','Subject','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_thumbnail_ratio_rejected=True
+    if not invalid_thumbnail_ratio_rejected:
+        raise RuntimeError("Thumbnail aspect ratio CHECK constraint did not reject unsupported ratio")
+    thumbnail_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='thumbnail_brief_creator'").fetchone()
+    if not thumbnail_module or thumbnail_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in thumbnail_module[1:5]) or not thumbnail_module[5]:
+        raise RuntimeError("Thumbnail Brief Creator implementation evidence missing from registry")
+    print("PASS  thumbnail brief migration is additive/idempotent; platform/aspect ratio constraints and registry evidence verified")
 finally:
     v2.close()
