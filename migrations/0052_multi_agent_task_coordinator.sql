@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS v2_agent_task_steps (
 );
 CREATE INDEX IF NOT EXISTS idx_v2_agent_tasks_status ON v2_agent_tasks(workspace_id,status,priority DESC,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_v2_agent_task_steps ON v2_agent_task_steps(workspace_id,task_id,step_no);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v2_agent_one_running_step ON v2_agent_task_steps(workspace_id,task_id) WHERE status='in_progress';
 CREATE TRIGGER IF NOT EXISTS trg_v2_agent_task_step_active_agent BEFORE INSERT ON v2_agent_task_steps
 BEGIN SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM v2_specialist_agents a WHERE a.id=NEW.agent_id AND a.workspace_id=NEW.workspace_id AND a.status='active') THEN RAISE(ABORT,'active specialist agent in same workspace required') END; END;
 UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped multi-agent task plans with up to 20 sequential agent steps, approval gate, active-agent/workspace checks, guarded start/complete/fail/retry/cancel lifecycle, output references, manager/editor permissions, audit, UI and tests; migration 0052. Coordination records only; no agent runtime execution.',updated_at=CURRENT_TIMESTAMP WHERE module_key='multi_agent_task_coordinator';
