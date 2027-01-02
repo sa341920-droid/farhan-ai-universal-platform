@@ -1314,5 +1314,38 @@ try:
     if not inbox_module or inbox_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in inbox_module[1:5]) or not inbox_module[5]:
         raise RuntimeError("Message Inbox implementation evidence missing from registry")
     print("PASS  message inbox migration is additive/idempotent; recipient/sender workspace guards and registry evidence verified")
+    # Membership community tiers and members are workspace scoped and plan constrained.
+    membership_migration = (root / "migrations/0134_membership_community.sql").read_text(encoding="utf-8")
+    before_memberships = tables(v2)
+    v2.executescript(membership_migration)
+    after_memberships = tables(v2)
+    v2.executescript(membership_migration)
+    if before_memberships == after_memberships or after_memberships != tables(v2):
+        raise RuntimeError("Membership community migration missing tables or is not idempotent")
+    required_plan = {"id","workspace_id","name","description","price","currency","billing_period","benefits_json","status","created_by","created_at","updated_at"}
+    required_member = {"id","workspace_id","plan_id","customer_id","member_name","email","status","start_date","end_date","notes","created_by","created_at","updated_at"}
+    if not required_plan <= columns(v2,"v2_membership_plans") or not required_member <= columns(v2,"v2_community_memberships"):
+        raise RuntimeError("Membership community schema columns missing")
+    v2.execute("INSERT INTO v2_membership_plans(id,workspace_id,name,price,billing_period,created_by) VALUES('membership-plan-a',?,'Gold',1000,'monthly','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_membership_plans(id,workspace_id,name,price,billing_period,created_by) VALUES('membership-plan-b',?,'Gold',1000,'monthly','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_community_memberships(id,workspace_id,plan_id,member_name,start_date,created_by) VALUES('community-member-a',?,'membership-plan-a','Member A','2027-01-01','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_membership_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_community_memberships(id,workspace_id,plan_id,member_name,start_date,created_by) VALUES('community-member-foreign',?,'membership-plan-b','Foreign Member','2027-01-01','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_membership_rejected=True
+    if not cross_workspace_membership_rejected:
+        raise RuntimeError("Community membership trigger accepted plan from another workspace")
+    invalid_membership_date_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_community_memberships(id,workspace_id,plan_id,member_name,start_date,end_date,created_by) VALUES('community-member-invalid',?,'membership-plan-a','Bad Member','2027-02-10','2027-02-01','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_membership_date_rejected=True
+    if not invalid_membership_date_rejected:
+        raise RuntimeError("Community membership CHECK constraint accepted end date before start")
+    membership_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='membership_community'").fetchone()
+    if not membership_module or membership_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in membership_module[1:5]) or not membership_module[5]:
+        raise RuntimeError("Membership Community implementation evidence missing from registry")
+    print("PASS  membership community migration is additive/idempotent; plan workspace and date constraints verified")
 finally:
     v2.close()
