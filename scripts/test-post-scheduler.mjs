@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const page=await readFile(new URL("../public/post-scheduler.html",import.meta.url),"utf8");
+const calendar=await readFile(new URL("../functions/api/v2/content-calendar.js",import.meta.url),"utf8");
+const queue=await readFile(new URL("../functions/api/v2/publishing-queue.js",import.meta.url),"utf8");
+const migration=await readFile(new URL("../migrations/0186_post_scheduler.sql",import.meta.url),"utf8");
+test("post scheduler uses content calendar and publishing queue APIs",()=>{assert.match(page,/api\/v2\/content-calendar/);assert.match(page,/api\/v2\/publishing-queue/);assert.match(page,/X-Workspace-Id/);});
+test("content approval and queue permissions are enforced by existing APIs",()=>{assert.match(calendar,/pending_approval/);assert.match(calendar,/Manager approval required/);assert.match(queue,/Workspace manager permission required/);});
+test("automatic external publishing is not claimed",()=>{assert.match(page,/automatic publishing abhi connected nahi/);assert.match(migration,/no automatic social API publishing is claimed/);});
