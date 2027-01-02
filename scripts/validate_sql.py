@@ -948,5 +948,38 @@ try:
     if not sales_module or sales_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in sales_module[1:5]) or not sales_module[5]:
         raise RuntimeError("Sales Pipeline implementation evidence missing from registry")
     print("PASS  sales pipeline migration is additive/idempotent; stage/value constraints, workspace assignee isolation and registry evidence verified")
+    # Brand collaboration CRM enforces partner and assignee workspace ownership.
+    brand_migration = (root / "migrations/0123_brand_collaboration_manager.sql").read_text(encoding="utf-8")
+    before_brand = tables(v2)
+    v2.executescript(brand_migration)
+    after_brand = tables(v2)
+    v2.executescript(brand_migration)
+    if before_brand == after_brand or after_brand != tables(v2):
+        raise RuntimeError("Brand collaboration migration missing tables or is not idempotent")
+    required_partner = {"id","workspace_id","brand_name","contact_name","email","phone","website","industry","status","notes","created_by","created_at","updated_at"}
+    required_deal = {"id","workspace_id","partner_id","title","platform","deliverables","compensation","currency","start_date","due_date","status","assigned_to","notes","created_by","created_at","updated_at"}
+    if not required_partner <= columns(v2,"v2_brand_partners") or not required_deal <= columns(v2,"v2_brand_collaborations"):
+        raise RuntimeError("Brand collaboration schema columns missing")
+    v2.execute("INSERT INTO v2_brand_partners(id,workspace_id,brand_name,created_by) VALUES('brand-a',?,'Brand A','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_brand_partners(id,workspace_id,brand_name,created_by) VALUES('brand-b',?,'Brand B','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_brand_collaborations(id,workspace_id,partner_id,title,compensation,assigned_to,created_by) VALUES('brand-deal-a',?,'brand-a','Campaign Deal',5000,'test-owner-a','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_brand_deal_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_brand_collaborations(id,workspace_id,partner_id,title,created_by) VALUES('brand-deal-foreign',?,'brand-b','Foreign Deal','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_brand_deal_rejected=True
+    if not cross_workspace_brand_deal_rejected:
+        raise RuntimeError("Brand collaboration trigger accepted partner from another workspace")
+    negative_brand_compensation_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_brand_collaborations(id,workspace_id,partner_id,title,compensation,created_by) VALUES('brand-deal-negative',?,'brand-a','Negative Deal',-1,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        negative_brand_compensation_rejected=True
+    if not negative_brand_compensation_rejected:
+        raise RuntimeError("Brand collaboration compensation CHECK constraint did not reject negative value")
+    brand_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='brand_collaboration_manager'").fetchone()
+    if not brand_module or brand_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in brand_module[1:5]) or not brand_module[5]:
+        raise RuntimeError("Brand Collaboration Manager implementation evidence missing from registry")
+    print("PASS  brand collaboration migration is additive/idempotent; compensation constraints, partner isolation and registry evidence verified")
 finally:
     v2.close()
