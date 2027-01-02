@@ -19,3 +19,15 @@ export async function onRequestPost({request,env}){
  await audit(env,a.user.id,"social_comment.reply_draft","social_comment_reply",rid);
  return json({ok:true,id:rid,status:"draft"},201);
 }
+
+export async function onRequestPatch({request,env}){
+ const a=await requireUser(request,env);if(a.response)return a.response;
+ const w=await requireWorkspace(request,env,a.user);if(w.response)return w.response;
+ const denied=requireWorkspaceWrite(w);if(denied)return denied;
+ const b=await body(request),rid=text(b?.id,64),status=text(b?.status,20);
+ if(!rid||!["draft","approved"].includes(status))return fail("Reply id and valid status are required");
+ const r=await env.DB.prepare("UPDATE v2_social_comment_replies SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(status,rid,w.workspaceId).run();
+ if(!(r.meta?.changes>0))return fail("Reply draft not found",404);
+ await audit(env,a.user.id,"social_comment.reply_update","social_comment_reply",rid);
+ return json({ok:true,id:rid,status});
+}
