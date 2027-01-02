@@ -1132,5 +1132,38 @@ try:
     if not repurpose_module or repurpose_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in repurpose_module[1:5]) or not repurpose_module[5]:
         raise RuntimeError("Content Repurposing Tool implementation evidence missing from registry")
     print("PASS  content repurposing migration is additive/idempotent; platform constraints and source workspace isolation verified")
+    # Rental manager prevents overlapping active reservations and enforces asset/customer workspace ownership.
+    rental_migration = (root / "migrations/0129_rental_manager.sql").read_text(encoding="utf-8")
+    before_rentals = tables(v2)
+    v2.executescript(rental_migration)
+    after_rentals = tables(v2)
+    v2.executescript(rental_migration)
+    if before_rentals == after_rentals or after_rentals != tables(v2):
+        raise RuntimeError("Rental manager migration missing tables or is not idempotent")
+    required_asset = {"id","workspace_id","asset_name","asset_code","description","daily_rate","deposit_required","status","created_by","created_at","updated_at"}
+    required_booking = {"id","workspace_id","asset_id","customer_id","renter_name","renter_phone","start_date","end_date","daily_rate","deposit_amount","status","notes","created_by","created_at","updated_at"}
+    if not required_asset <= columns(v2,"v2_rental_assets") or not required_booking <= columns(v2,"v2_rental_bookings"):
+        raise RuntimeError("Rental manager schema columns missing")
+    v2.execute("INSERT INTO v2_rental_assets(id,workspace_id,asset_name,asset_code,daily_rate,created_by) VALUES('rental-asset-a',?,'Camera','CAM-01',1000,'test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_rental_assets(id,workspace_id,asset_name,asset_code,daily_rate,created_by) VALUES('rental-asset-b',?,'Projector','PROJ-01',500,'test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_rental_bookings(id,workspace_id,asset_id,renter_name,start_date,end_date,daily_rate,created_by) VALUES('rental-booking-a',?,'rental-asset-a','Renter A','2027-02-01','2027-02-03',1000,'test-owner-a')",(owner_a_workspace,))
+    overlapping_rental_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_rental_bookings(id,workspace_id,asset_id,renter_name,start_date,end_date,daily_rate,created_by) VALUES('rental-booking-overlap',?,'rental-asset-a','Renter B','2027-02-03','2027-02-05',1000,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        overlapping_rental_rejected=True
+    if not overlapping_rental_rejected:
+        raise RuntimeError("Rental booking trigger allowed overlapping dates")
+    cross_workspace_rental_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_rental_bookings(id,workspace_id,asset_id,renter_name,start_date,end_date,daily_rate,created_by) VALUES('rental-booking-foreign',?,'rental-asset-b','Foreign Renter','2027-02-01','2027-02-03',500,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_rental_rejected=True
+    if not cross_workspace_rental_rejected:
+        raise RuntimeError("Rental booking trigger accepted asset from another workspace")
+    rental_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='rental_manager'").fetchone()
+    if not rental_module or rental_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in rental_module[1:5]) or not rental_module[5]:
+        raise RuntimeError("Rental Manager implementation evidence missing from registry")
+    print("PASS  rental manager migration is additive/idempotent; overlapping booking guard, workspace isolation and registry evidence verified")
 finally:
     v2.close()
