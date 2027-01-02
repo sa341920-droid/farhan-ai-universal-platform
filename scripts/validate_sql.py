@@ -623,5 +623,36 @@ try:
     if not student_module or student_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in student_module[1:5]) or not student_module[5]:
         raise RuntimeError("Student Manager implementation evidence missing from registry")
     print("PASS  student manager migration is additive/idempotent; unique enrollment, workspace isolation, progress constraints and registry evidence verified")
+    # Helpdesk conversation threads are workspace-scoped and visibility constrained.
+    helpdesk_migration = (root / "migrations/0113_helpdesk_ticket_manager.sql").read_text(encoding="utf-8")
+    before_helpdesk = tables(v2)
+    v2.executescript(helpdesk_migration)
+    after_helpdesk = tables(v2)
+    v2.executescript(helpdesk_migration)
+    if before_helpdesk == after_helpdesk or after_helpdesk != tables(v2):
+        raise RuntimeError("Helpdesk migration missing table or is not idempotent")
+    required_comment = {"id","workspace_id","ticket_id","author_id","body","visibility","created_at"}
+    if not required_comment <= columns(v2,"v2_support_ticket_comments"):
+        raise RuntimeError("Helpdesk comment schema columns missing")
+    v2.execute("INSERT INTO v2_support_tickets(id,workspace_id,ticket_number,subject,created_by) VALUES('ticket-a',?,'T-001','Test ticket','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-a',?,'ticket-a','test-owner-a','Public reply','public')",(owner_a_workspace,))
+    cross_workspace_comment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-foreign',?,'ticket-a','test-owner-b','Foreign comment','public')",(owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_comment_rejected=True
+    if not cross_workspace_comment_rejected:
+        raise RuntimeError("Helpdesk comment trigger accepted a ticket from another workspace")
+    invalid_comment_visibility_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-invalid',?,'ticket-a','test-owner-a','Bad visibility','secret')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_comment_visibility_rejected=True
+    if not invalid_comment_visibility_rejected:
+        raise RuntimeError("Helpdesk comment visibility CHECK constraint did not reject invalid value")
+    helpdesk_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='helpdesk_ticket_manager'").fetchone()
+    if not helpdesk_module or helpdesk_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in helpdesk_module[1:5]) or not helpdesk_module[5]:
+        raise RuntimeError("Helpdesk Ticket Manager implementation evidence missing from registry")
+    print("PASS  helpdesk migration is additive/idempotent; ticket workspace isolation, visibility constraints and registry evidence verified")
 finally:
     v2.close()
