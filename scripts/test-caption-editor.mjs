@@ -35,5 +35,5 @@ async function invokePatch({role="manager",payload={id:"cap1",caption:"Updated c
  const request=new Request("https://app.example/api/v2/captions",{method:"PATCH",headers:{"content-type":"application/json",cookie:"farhan_v2_session=caption-patch-test","X-Workspace-Id":"w1"},body:JSON.stringify(payload)});
  return{response:await onRequestPatch({request,env}),writes};
 }
-test("manager can edit saved caption text and hashtags",async()=>{const{response,writes}=await invokePatch();assert.equal(response.status,200);assert.match(writes[0].sql,/UPDATE v2_caption_drafts/);assert.equal(writes[0].args[6],'["fresh"]')});
+test("manager can edit saved caption text and hashtags",async()=>{const{response,writes}=await invokePatch();assert.equal(response.status,200);assert.match(writes[0].sql,/UPDATE v2_caption_drafts/);assert.equal(writes[0].args[7],'["fresh"]')});
 test("viewer cannot edit saved captions",async()=>{const{response,writes}=await invokePatch({role:"viewer"});assert.equal(response.status,403);assert.equal(writes.length,0)});
