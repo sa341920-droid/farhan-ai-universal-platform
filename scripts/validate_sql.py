@@ -888,5 +888,28 @@ try:
     if not activity_module or activity_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in activity_module[1:5]) or not activity_module[5]:
         raise RuntimeError("Activity History implementation evidence missing from registry")
     print("PASS  activity history registry update is idempotent and user-scoped implementation evidence is present")
+    # Caption editor stores workspace-scoped drafts with platform and JSON hashtag constraints.
+    captions_migration = (root / "migrations/0121_caption_editor.sql").read_text(encoding="utf-8")
+    before_captions = tables(v2)
+    v2.executescript(captions_migration)
+    after_captions = tables(v2)
+    v2.executescript(captions_migration)
+    if before_captions == after_captions or after_captions != tables(v2):
+        raise RuntimeError("Caption editor migration missing table or is not idempotent")
+    required_caption = {"id","workspace_id","title","platform","caption","hashtags_json","status","created_by","created_at","updated_at"}
+    if not required_caption <= columns(v2,"v2_caption_drafts"):
+        raise RuntimeError("Caption editor schema columns missing")
+    v2.execute("INSERT INTO v2_caption_drafts(id,workspace_id,title,platform,caption,created_by) VALUES('caption-a',?,'Launch','instagram','Hello','test-owner-a')",(owner_a_workspace,))
+    invalid_caption_platform_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_caption_drafts(id,workspace_id,title,platform,caption,created_by) VALUES('caption-invalid',?,'Bad','unknown','Hello','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_caption_platform_rejected=True
+    if not invalid_caption_platform_rejected:
+        raise RuntimeError("Caption platform CHECK constraint did not reject invalid platform")
+    caption_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='caption_editor'").fetchone()
+    if not caption_module or caption_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in caption_module[1:5]) or not caption_module[5]:
+        raise RuntimeError("Caption Editor implementation evidence missing from registry")
+    print("PASS  caption editor migration is additive/idempotent; platform constraints and registry evidence verified")
 finally:
     v2.close()
