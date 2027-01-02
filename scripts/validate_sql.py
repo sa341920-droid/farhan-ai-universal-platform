@@ -767,5 +767,44 @@ try:
     if not certificate_module or certificate_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in certificate_module[1:5]) or not certificate_module[5]:
         raise RuntimeError("Certificate Manager implementation evidence missing from registry")
     print("PASS  certificate manager migration is additive/idempotent; completed enrollment guard, uniqueness, workspace isolation and registry evidence verified")
+    # Instructor profiles and course assignments enforce workspace ownership and uniqueness.
+    instructors_migration = (root / "migrations/0117_teacher_instructor_manager.sql").read_text(encoding="utf-8")
+    before_instructors = tables(v2)
+    v2.executescript(instructors_migration)
+    after_instructors = tables(v2)
+    v2.executescript(instructors_migration)
+    if before_instructors == after_instructors or after_instructors != tables(v2):
+        raise RuntimeError("Instructor manager migration missing tables or is not idempotent")
+    required_instructor = {"id","workspace_id","name","email","phone","bio","status","created_by","created_at","updated_at"}
+    required_assignment = {"id","workspace_id","course_id","instructor_id","role","status","created_by","created_at"}
+    if not required_instructor <= columns(v2,"v2_instructors") or not required_assignment <= columns(v2,"v2_course_instructors"):
+        raise RuntimeError("Instructor manager schema columns missing")
+    v2.execute("INSERT INTO v2_instructors(id,workspace_id,name,email,created_by) VALUES('instructor-a',?,'Teacher A','teacher@example.test','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_course_instructors(id,workspace_id,course_id,instructor_id,created_by) VALUES('assignment-a',?,'course-a','instructor-a','test-owner-a')",(owner_a_workspace,))
+    duplicate_instructor_email_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_instructors(id,workspace_id,name,email,created_by) VALUES('instructor-duplicate',?,'Teacher Duplicate','teacher@example.test','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_instructor_email_rejected=True
+    if not duplicate_instructor_email_rejected:
+        raise RuntimeError("Duplicate instructor email was not rejected")
+    cross_workspace_assignment_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_instructors(id,workspace_id,course_id,instructor_id,created_by) VALUES('assignment-foreign',?,'course-b','instructor-a','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_assignment_rejected=True
+    if not cross_workspace_assignment_rejected:
+        raise RuntimeError("Instructor assignment trigger accepted course from another workspace")
+    invalid_instructor_role_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_course_instructors(id,workspace_id,course_id,instructor_id,role,created_by) VALUES('assignment-invalid',?,'course-a','instructor-a','owner','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_instructor_role_rejected=True
+    if not invalid_instructor_role_rejected:
+        raise RuntimeError("Instructor assignment role CHECK constraint did not reject invalid role")
+    instructor_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='teacher_instructor_manager'").fetchone()
+    if not instructor_module or instructor_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in instructor_module[1:5]) or not instructor_module[5]:
+        raise RuntimeError("Teacher/Instructor Manager implementation evidence missing from registry")
+    print("PASS  instructor manager migration is additive/idempotent; profile uniqueness, assignment roles, workspace isolation and registry evidence verified")
 finally:
     v2.close()
