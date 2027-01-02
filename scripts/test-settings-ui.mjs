@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const html=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
+const app=await readFile(new URL("../public/app.js",import.meta.url),"utf8");
+test("settings and controls are reachable from primary navigation",()=>{assert.match(html,/data-view="settings"/);});
+test("settings UI loads workspace settings and control-plane state",()=>{assert.match(app,/api\("v2\/system-settings"\)/);assert.match(app,/api\("v2\/control-plane"\)/);});
+test("settings UI writes settings and emergency-stop state",()=>{assert.match(app,/method:"PUT",body:JSON\.stringify\(\{settings:parsed\}\)/);assert.match(app,/action:"emergency_stop"/);});
+test("settings UI writes feature flags",()=>{assert.match(app,/action:"feature_flag"/);assert.match(app,/id="featureKey"/);});
+test("emergency-stop UI explains mutation blocking and read-only exceptions",()=>{assert.match(app,/workspace ke v2 mutation APIs pause ho jate hain/);assert.match(app,/Read-only requests aur control-plane access available rehte hain/);});

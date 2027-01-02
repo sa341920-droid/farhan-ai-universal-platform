@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const html=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
+const app=await readFile(new URL("../public/app.js",import.meta.url),"utf8");
+test("automation page is reachable from navigation",()=>assert.match(html,/data-view="automation"/));
+test("automation UI connects to scheduled task API",()=>{assert.match(app,/api\("v2\/automation-controls"/);assert.match(app,/action:"schedule_task"/);});
+test("event triggers are created disabled by default",()=>assert.match(app,/action:"create_trigger"[\s\S]{0,180}enabled:false/));
+test("webhook subscriptions are created disabled and explain delivery limitation",()=>{assert.match(app,/action:"create_webhook"/);assert.match(app,/delivery;?\s*abhi configured nahi|delivery worker abhi configured nahi/);});
+test("automation UI escapes displayed records",()=>assert.match(app,/esc\(x\.endpoint_url\)/));
