@@ -1,0 +1,10 @@
+PRAGMA foreign_keys = ON;
+ALTER TABLE v2_creator_assets ADD COLUMN rights_owner TEXT NOT NULL DEFAULT '';
+ALTER TABLE v2_creator_assets ADD COLUMN license_type TEXT NOT NULL DEFAULT '';
+ALTER TABLE v2_creator_assets ADD COLUMN rights_territory TEXT NOT NULL DEFAULT '';
+ALTER TABLE v2_creator_assets ADD COLUMN rights_expires_at TEXT;
+ALTER TABLE v2_creator_assets ADD COLUMN rights_proof_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE v2_creator_assets ADD COLUMN rights_reviewed_by TEXT REFERENCES v2_users(id);
+ALTER TABLE v2_creator_assets ADD COLUMN rights_reviewed_at TEXT;
+CREATE INDEX IF NOT EXISTS idx_v2_creator_assets_rights_review ON v2_creator_assets(workspace_id,rights_status,rights_expires_at);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace/channel-scoped content rights register extending Creator Assets with rights owner, license type, territory, expiry, evidence URL and reviewer timestamps; manager review/update API, expiry dashboard, UI and tests; migration 0102. Does not verify copyright or license authenticity.',updated_at=CURRENT_TIMESTAMP WHERE module_key='content_rights_manager';
