@@ -710,17 +710,17 @@ try:
         raise RuntimeError("Quiz builder schema columns missing")
     v2.execute("INSERT INTO v2_course_quizzes(id,workspace_id,course_id,title,created_by) VALUES('quiz-a',?,'course-a','Quiz A','test-owner-a')",(owner_a_workspace,))
     v2.execute("INSERT INTO v2_course_quizzes(id,workspace_id,course_id,title,created_by) VALUES('quiz-b',?,'course-b','Quiz B','test-owner-b')",(owner_b_workspace,))
-    v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-a',?,'quiz-a',1,'multiple_choice','Question','["A","B"]','A','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-a',?,'quiz-a',1,'multiple_choice','Question','[]','A','test-owner-a')",(owner_a_workspace,))
     duplicate_question_rejected=False
     try:
-        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-duplicate',?,'quiz-a',1,'true_false','Duplicate','["True","False"]','True','test-owner-a')",(owner_a_workspace,))
+        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-duplicate',?,'quiz-a',1,'true_false','Duplicate','[]','True','test-owner-a')",(owner_a_workspace,))
     except sqlite3.IntegrityError:
         duplicate_question_rejected=True
     if not duplicate_question_rejected:
         raise RuntimeError("Duplicate quiz question number was not rejected")
     cross_workspace_question_rejected=False
     try:
-        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-foreign',?,'quiz-b',1,'true_false','Foreign','["True","False"]','True','test-owner-a')",(owner_a_workspace,))
+        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-foreign',?,'quiz-b',1,'true_false','Foreign','[]','True','test-owner-a')",(owner_a_workspace,))
     except sqlite3.IntegrityError:
         cross_workspace_question_rejected=True
     if not cross_workspace_question_rejected:
