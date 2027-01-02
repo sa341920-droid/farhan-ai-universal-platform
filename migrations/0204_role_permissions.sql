@@ -11,8 +11,8 @@ CREATE TABLE IF NOT EXISTS v2_workspace_role_permissions (
 CREATE INDEX IF NOT EXISTS idx_v2_role_permissions_lookup
  ON v2_workspace_role_permissions(workspace_id,role,permission_key);
 UPDATE v2_module_registry
-SET status='IN PROGRESS',frontend_status='PLANNED',backend_status='IMPLEMENTED',
- database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='IN PROGRESS',
- test_evidence='migrations/0204_role_permissions.sql; functions/api/v2/role-permissions.js; functions/_v2/shared.js; scripts/test-role-permissions.mjs; granular permission enforcement in core APIs; management UI pending',
+SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',
+ database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='IMPLEMENTED',
+ test_evidence='migrations/0204_role_permissions.sql; functions/api/v2/role-permissions.js; functions/_v2/shared.js; scripts/test-role-permissions.mjs; granular permission enforcement in products/customers/orders/ledger APIs; public/app.js role permission UI; scripts/test-role-permissions.mjs; scripts/test-role-permissions-ui.mjs',
  updated_at=CURRENT_TIMESTAMP
 WHERE module_key='role_and_permission_manager';
