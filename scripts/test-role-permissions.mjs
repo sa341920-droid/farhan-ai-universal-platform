@@ -20,5 +20,5 @@ test("core products customers orders and ledger APIs enforce granular permission
 test("customer updates also enforce granular write permission",async()=>{
  const source=await readFile(new URL("../functions/api/v2/customers.js",import.meta.url),"utf8");
  const patch=source.slice(source.indexOf("export async function onRequestPatch"));
- assert.match(patch,/customers\\.write/);
+ assert.match(patch,/customers\.write/);
 });
