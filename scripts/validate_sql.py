@@ -911,5 +911,42 @@ try:
     if not caption_module or caption_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in caption_module[1:5]) or not caption_module[5]:
         raise RuntimeError("Caption Editor implementation evidence missing from registry")
     print("PASS  caption editor migration is additive/idempotent; platform constraints and registry evidence verified")
+    # Sales pipeline leads and staff assignment are workspace constrained.
+    sales_migration = (root / "migrations/0122_sales_pipeline.sql").read_text(encoding="utf-8")
+    before_sales = tables(v2)
+    v2.executescript(sales_migration)
+    after_sales = tables(v2)
+    v2.executescript(sales_migration)
+    if before_sales == after_sales or after_sales != tables(v2):
+        raise RuntimeError("Sales pipeline migration missing table or is not idempotent")
+    required_sales = {"id","workspace_id","customer_id","contact_name","company","email","phone","source","stage","estimated_value","currency","assigned_to","next_followup_at","notes","created_by","created_at","updated_at"}
+    if not required_sales <= columns(v2,"v2_sales_leads"):
+        raise RuntimeError("Sales pipeline schema columns missing")
+    v2.execute("INSERT INTO v2_sales_leads(id,workspace_id,contact_name,stage,estimated_value,assigned_to,created_by) VALUES('sales-a',?,'Buyer A','lead',2500,'test-owner-a','test-owner-a')",(owner_a_workspace,))
+    invalid_sales_stage_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_sales_leads(id,workspace_id,contact_name,stage,created_by) VALUES('sales-invalid',?,'Buyer Bad','unknown','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_sales_stage_rejected=True
+    if not invalid_sales_stage_rejected:
+        raise RuntimeError("Sales pipeline stage CHECK constraint did not reject invalid stage")
+    negative_sales_value_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_sales_leads(id,workspace_id,contact_name,estimated_value,created_by) VALUES('sales-negative',?,'Buyer Bad',-1,'test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        negative_sales_value_rejected=True
+    if not negative_sales_value_rejected:
+        raise RuntimeError("Sales pipeline estimated value CHECK constraint did not reject negative value")
+    foreign_sales_assignee_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_sales_leads(id,workspace_id,contact_name,assigned_to,created_by) VALUES('sales-foreign-assignee',?,'Buyer Bad','test-owner-b','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        foreign_sales_assignee_rejected=True
+    if not foreign_sales_assignee_rejected:
+        raise RuntimeError("Sales pipeline trigger accepted assignee from another workspace")
+    sales_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='sales_pipeline'").fetchone()
+    if not sales_module or sales_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in sales_module[1:5]) or not sales_module[5]:
+        raise RuntimeError("Sales Pipeline implementation evidence missing from registry")
+    print("PASS  sales pipeline migration is additive/idempotent; stage/value constraints, workspace assignee isolation and registry evidence verified")
 finally:
     v2.close()
