@@ -1,0 +1,51 @@
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+files = sorted((ROOT / "migrations").glob("[0-9][0-9][0-9][0-9]_*.sql"))
+registry_source = (ROOT / "migrations/0003_multitenant_channels.sql").read_text(encoding="utf-8")
+seed_pattern = re.compile(
+    r"INSERT\s+OR\s+IGNORE\s+INTO\s+v2_module_registry\s*"
+    r"\(\s*module_key\s*,\s*module_name\s*,\s*module_group\s*,\s*purpose\s*\)\s*"
+    r"VALUES\s*\(\s*'([^']+)'\s*,\s*'([^']+)'",
+    re.IGNORECASE,
+)
+modules = {}
+for key, name in seed_pattern.findall(registry_source):
+    if key in modules:
+        raise SystemExit(f"FAIL duplicate module key in seed registry: {key}")
+    modules[key] = {"name": name, "status": "PLANNED"}
+
+if len(modules) != 200:
+    raise SystemExit(f"FAIL expected 200 seeded modules, found {len(modules)}")
+
+update_pattern = re.compile(r"UPDATE\s+v2_module_registry\b[\s\S]*?;", re.IGNORECASE)
+status_pattern = re.compile(r"\bstatus\s*=\s*'([^']+)'", re.IGNORECASE)
+for path in files:
+    source = path.read_text(encoding="utf-8")
+    for statement in update_pattern.findall(source):
+        status_match = status_pattern.search(statement)
+        if not status_match:
+            continue
+        status = status_match.group(1).upper()
+        where_match = re.search(r"\bWHERE\b([\s\S]*)$", statement, re.IGNORECASE)
+        if not where_match:
+            continue
+        keys = re.findall(r"'([^']+)'", where_match.group(1))
+        for key in keys:
+            if key in modules:
+                modules[key]["status"] = status
+
+allowed = {"PLANNED", "IN PROGRESS", "IMPLEMENTED", "TESTED", "BLOCKED", "FAILED"}
+invalid = sorted({item["status"] for item in modules.values()} - allowed)
+if invalid:
+    raise SystemExit("FAIL unknown module statuses: " + ", ".join(invalid))
+
+counts = {status: sum(1 for item in modules.values() if item["status"] == status) for status in sorted(allowed)}
+print("FARHAN AI MODULE REGISTRY AUDIT")
+print(f"Total registered modules: {len(modules)}")
+for status in ("TESTED", "IMPLEMENTED", "IN PROGRESS", "PLANNED", "BLOCKED", "FAILED"):
+    print(f"{status}: {counts[status]}")
+print(f"Remaining not implemented: {counts['PLANNED'] + counts['IN PROGRESS'] + counts['BLOCKED'] + counts['FAILED']}")
+print(f"Migration files scanned: {len(files)}")
