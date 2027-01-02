@@ -1,0 +1,4 @@
+PRAGMA foreign_keys = ON;
+ALTER TABLE v2_products ADD COLUMN cost_price REAL NOT NULL DEFAULT 0 CHECK(cost_price>=0);
+CREATE INDEX IF NOT EXISTS idx_v2_products_valuation ON v2_products(workspace_id,cost_price,price);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',test_evidence='Workspace-scoped inventory valuation by warehouse and product using manually maintained cost price, total cost value, retail value, potential margin and missing-cost flags; product creation accepts cost price, manager update API, UI and automated tests; migration 0087. No accounting currency is assumed.',updated_at=CURRENT_TIMESTAMP WHERE module_key='inventory_valuation';
