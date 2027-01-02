@@ -1,4 +1,4 @@
-import {json,fail,body,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
+import {json,fail,body,requireUser,requireWorkspace,audit,workspaceAudit} from "../../_v2/shared.js";
 const ROLES=new Set(["admin","manager","editor","viewer"]);
 const KEYS=new Set(["products.read","products.write","customers.read","customers.write","orders.read","orders.write","ledger.read","ledger.write","ledger.verify","automation.manage","settings.manage"]);
 async function context(request,env){
@@ -18,6 +18,6 @@ export async function onRequestPost({request,env}){
  const data=await body(request);
  if(!data||typeof data!=="object"||!ROLES.has(data.role)||!KEYS.has(data.permission_key)||typeof data.allowed!=="boolean")return fail("Valid role, permission_key and allowed boolean required",400);
  await env.DB.prepare("INSERT INTO v2_workspace_role_permissions(workspace_id,role,permission_key,allowed,changed_by,updated_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(workspace_id,role,permission_key) DO UPDATE SET allowed=excluded.allowed,changed_by=excluded.changed_by,updated_at=CURRENT_TIMESTAMP").bind(ctx.workspaceId,data.role,data.permission_key,data.allowed?1:0,ctx.user.id).run();
- await audit(env,ctx.user.id,"workspace.permission.updated",data.permission_key,ctx.workspaceId);
+ await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"workspace.permission.updated",data.permission_key,ctx.workspaceId);
  return json({ok:true,role:data.role,permission_key:data.permission_key,allowed:data.allowed});
 }
