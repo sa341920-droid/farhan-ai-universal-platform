@@ -1,4 +1,4 @@
-import {json,fail,body,id,text,requireUser,requireWorkspace,audit} from "../../../_v2/shared.js";
+import {json,fail,body,id,text,requireUser,requireWorkspace,audit} from "../../_v2/shared.js";
 const managers=new Set(["owner","admin","manager"]);
 const types=new Set(["bill","payment","credit_note","debit_adjustment","credit_adjustment"]);
 const states=new Set(["pending","verified","rejected"]);
