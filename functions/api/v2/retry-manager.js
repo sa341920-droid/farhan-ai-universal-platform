@@ -1,4 +1,4 @@
-import {json,fail,body,id,requireUser,requireWorkspace,requireFeature,audit} from "../../_v2/shared.js";
+import {json,fail,body,id,requireUser,requireWorkspace,requireWorkspacePermission,requireFeature,audit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const SOURCE_TYPES=new Set(["scheduled_task","event_trigger","webhook"]);
@@ -14,7 +14,7 @@ export async function onRequestGet({request,env}){
 }
 export async function onRequestPost({request,env}){
  const ctx=await context(request,env);if(ctx.response)return ctx.response;
- if(!ADMIN_ROLES.has(ctx.workspaceRole))return fail("Only workspace owner or admin can manage failures",403);
+ const permission=await requireWorkspacePermission(env,ctx.workspaceId,ctx.workspaceRole,"automation.manage");if(permission)return permission;
  const data=await body(request);if(!data||typeof data!=="object"||Array.isArray(data))return fail("Valid JSON body required",400);
  if(data.action==="record_failure"){
   const disabled=await requireFeature(env,ctx.workspaceId,"retry_and_failure_manager");if(disabled)return disabled;
