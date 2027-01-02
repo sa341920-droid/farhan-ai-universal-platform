@@ -42,3 +42,23 @@ export async function requireFeature(env,workspaceId,featureKey){
   throw error;
  }
 }
+
+
+const DEFAULT_ROLE_PERMISSIONS={
+ owner:["*"],
+ admin:["*"],
+ manager:["products.read","products.write","customers.read","customers.write","orders.read","orders.write","ledger.read","ledger.write"],
+ editor:["products.read","products.write","customers.read","customers.write","orders.read","orders.write","ledger.read"],
+ viewer:["products.read","customers.read","orders.read","ledger.read"]
+};
+export async function requireWorkspacePermission(env,workspaceId,role,permissionKey){
+ if(role==="owner")return null;
+ try{
+  const override=await env.DB.prepare("SELECT allowed FROM v2_workspace_role_permissions WHERE workspace_id=? AND role=? AND permission_key=?").bind(workspaceId,role,permissionKey).first();
+  if(override)return Number(override.allowed)===1?null:fail("Permission denied: "+permissionKey,403);
+ }catch(error){
+  if(!String(error?.message||error).toLowerCase().includes("no such table"))throw error;
+ }
+ const defaults=DEFAULT_ROLE_PERMISSIONS[role]||[];
+ return defaults.includes("*")||defaults.includes(permissionKey)?null:fail("Permission denied: "+permissionKey,403);
+}
