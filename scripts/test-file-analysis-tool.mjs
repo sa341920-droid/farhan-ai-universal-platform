@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {parseCsv,parseJsonDataset} from "../public/file-analysis.js";
+const page=await readFile(new URL("../public/file-analysis.html",import.meta.url),"utf8");
+const migration=await readFile(new URL("../migrations/0183_file_analysis_tool.sql",import.meta.url),"utf8");
+test("CSV parser handles quoted commas and escaped quotes",()=>{const rows=parseCsv('name,amount,note\nMug,12.5,"Printed, blue"\nShirt,20,"Says ""hello"""');assert.equal(rows.length,2);assert.equal(rows[0].amount,12.5);assert.equal(rows[0].note,"Printed, blue");assert.equal(rows[1].note,'Says "hello"')});
+test("JSON parser accepts array of objects",()=>{const rows=parseJsonDataset('[{"name":"Mug","sales":20}]');assert.equal(rows[0].sales,20)});
+test("CSV parser rejects duplicate headers and unclosed quotes",()=>{assert.throws(()=>parseCsv('a,a\n1,2'),/unique/);assert.throws(()=>parseCsv('a,b\n"open,2'),/quote/);});
+test("file UI has limits and sends to existing analysis API",()=>{assert.match(page,/accept="\.csv,\.json/);assert.match(page,/api\/v2\/data-analysis-assistant/);assert.match(page,/1 MB, 500 rows, 30 columns/);});
+test("module evidence states aggregate-only persistence",()=>{assert.match(migration,/saved reports contain aggregates only/);});
