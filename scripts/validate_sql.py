@@ -634,18 +634,18 @@ try:
     required_comment = {"id","workspace_id","ticket_id","author_id","body","visibility","created_at"}
     if not required_comment <= columns(v2,"v2_support_ticket_comments"):
         raise RuntimeError("Helpdesk comment schema columns missing")
-    v2.execute("INSERT INTO v2_support_tickets(id,workspace_id,ticket_number,subject,created_by) VALUES('ticket-a',?,'T-001','Test ticket','test-owner-a')",(owner_a_workspace,))
-    v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-a',?,'ticket-a','test-owner-a','Public reply','public')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_support_tickets(id,workspace_id,ticket_number,subject,created_by) VALUES('ticket-helpdesk-a',?,'T-001','Test ticket','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-a',?,'ticket-helpdesk-a','test-owner-a','Public reply','public')",(owner_a_workspace,))
     cross_workspace_comment_rejected=False
     try:
-        v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-foreign',?,'ticket-a','test-owner-b','Foreign comment','public')",(owner_b_workspace,))
+        v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-foreign',?,'ticket-helpdesk-a','test-owner-b','Foreign comment','public')",(owner_b_workspace,))
     except sqlite3.IntegrityError:
         cross_workspace_comment_rejected=True
     if not cross_workspace_comment_rejected:
         raise RuntimeError("Helpdesk comment trigger accepted a ticket from another workspace")
     invalid_comment_visibility_rejected=False
     try:
-        v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-invalid',?,'ticket-a','test-owner-a','Bad visibility','secret')",(owner_a_workspace,))
+        v2.execute("INSERT INTO v2_support_ticket_comments(id,workspace_id,ticket_id,author_id,body,visibility) VALUES('comment-invalid',?,'ticket-helpdesk-a','test-owner-a','Bad visibility','secret')",(owner_a_workspace,))
     except sqlite3.IntegrityError:
         invalid_comment_visibility_rejected=True
     if not invalid_comment_visibility_rejected:
