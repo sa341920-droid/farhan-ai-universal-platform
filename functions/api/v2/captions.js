@@ -27,10 +27,18 @@ export async function onRequestPatch({request,env}){
  const a=await requireUser(request,env);if(a.response)return a.response;
  const w=await requireWorkspace(request,env,a.user);if(w.response)return w.response;
  const denied=requireWorkspaceWrite(w);if(denied)return denied;
- const b=await body(request),cid=text(b?.id,64),status=text(b?.status,20);
- if(!cid||!statuses.has(status))return fail("Caption id and valid status are required");
- const r=await env.DB.prepare("UPDATE v2_caption_drafts SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(status,cid,w.workspaceId).run();
+ const b=await body(request),cid=text(b?.id,64);
+ const hasTitle=Object.hasOwn(b||{},"title"),hasPlatform=Object.hasOwn(b||{},"platform"),hasCaption=Object.hasOwn(b||{},"caption"),hasHashtags=Object.hasOwn(b||{},"hashtags"),hasStatus=Object.hasOwn(b||{},"status");
+ if(!cid||(!hasTitle&&!hasPlatform&&!hasCaption&&!hasHashtags&&!hasStatus))return fail("Caption id and at least one change are required");
+ const title=hasTitle?text(b.title,180):null,platform=hasPlatform?text(b.platform,20):null,caption=hasCaption?text(b.caption,5000):null,status=hasStatus?text(b.status,20):null;
+ const hashtags=hasHashtags&&Array.isArray(b.hashtags)?b.hashtags.map(x=>text(x,80).replace(/^#/,"")).filter(Boolean).slice(0,50):[];
+ if(hasTitle&&!title)return fail("Caption title cannot be empty");
+ if(hasPlatform&&!platforms.has(platform))return fail("Invalid platform");
+ if(hasCaption&&!caption)return fail("Caption text cannot be empty");
+ if(hasStatus&&!statuses.has(status))return fail("Invalid caption status");
+ if(hasHashtags&&!Array.isArray(b.hashtags))return fail("Hashtags must be a list");
+ const r=await env.DB.prepare("UPDATE v2_caption_drafts SET title=CASE WHEN ?=1 THEN ? ELSE title END,platform=CASE WHEN ?=1 THEN ? ELSE platform END,caption=CASE WHEN ?=1 THEN ? ELSE caption END,hashtags_json=CASE WHEN ?=1 THEN ? ELSE hashtags_json END,status=CASE WHEN ?=1 THEN ? ELSE status END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=?").bind(hasTitle?1:0,title,hasPlatform?1:0,platform,hasCaption?1:0,caption,hasHashtags?1:0,JSON.stringify(hashtags),hasStatus?1:0,status,cid,w.workspaceId).run();
  if(!(r.meta?.changes>0))return fail("Caption draft not found",404);
  await audit(env,a.user.id,"caption.update","caption_draft",cid);
- return json({ok:true,id:cid,status});
+ return json({ok:true,id:cid,updated:true});
 }
