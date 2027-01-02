@@ -14,6 +14,7 @@ export async function onRequestPost({request,env}){
  const channels=Array.isArray(b?.channels)?b.channels.map(x=>text(x,40)).filter(Boolean).slice(0,20):[];
  const start=text(b?.startDate,10)||null,end=text(b?.endDate,10)||null;
  if(!name||!Number.isFinite(budget)||budget<0||currency.length!==3)return fail("Campaign name, non-negative budget and 3-letter currency are required");
+ if((start&&Number.isNaN(Date.parse(start)))||(end&&Number.isNaN(Date.parse(end))))return fail("Campaign dates must be valid dates");
  if(start&&end&&end<start)return fail("Campaign end date must not be before start date");
  const cid=id();
  await env.DB.prepare("INSERT INTO v2_campaign_plans(id,workspace_id,name,objective,target_audience,channels_json,start_date,end_date,budget_limit,currency,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(cid,w.workspaceId,name,objective,audience,JSON.stringify(channels),start,end,budget,currency,a.user.id).run();
