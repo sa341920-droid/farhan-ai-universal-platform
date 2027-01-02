@@ -466,5 +466,17 @@ try:
     if v2.execute("SELECT COUNT(*) FROM v2_module_registry").fetchone()[0] != 200:
         raise RuntimeError("Global Search migration changed the 200-module registry size")
     print("PASS  global search registry migration is idempotent; module evidence and 200-module catalogue verified")
+    # Workspace system-health module status is idempotent and does not change business schema.
+    health_migration = (root / "migrations/0108_workspace_system_health.sql").read_text(encoding="utf-8")
+    before_health = tables(v2)
+    v2.executescript(health_migration)
+    after_health = tables(v2)
+    v2.executescript(health_migration)
+    if before_health != after_health or after_health != tables(v2):
+        raise RuntimeError("System Health migration unexpectedly changed schema or is not idempotent")
+    health_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='system_health_dashboard'").fetchone()
+    if not health_module or health_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in health_module[1:5]) or not health_module[5]:
+        raise RuntimeError("System Health Dashboard implementation evidence missing from registry")
+    print("PASS  system health registry migration is idempotent and implementation evidence is present")
 finally:
     v2.close()
