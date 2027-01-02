@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
 import {hash} from "../functions/_v2/shared.js";
-import {onRequestPost} from "../functions/api/v2/ai-budgets.js";\nimport {onRequestPost as selectModel} from "../functions/api/v2/ai-model-selection.js";
+import {onRequestPost} from "../functions/api/v2/ai-budgets.js";
+import {onRequestPost as selectModel} from "../functions/api/v2/ai-model-selection.js";
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 async function invoke({role="manager",existing=false,payload={period:"monthly",budgetAmount:1000,currency:"PKR",hardLimitEnabled:true}}={}){
  const token="ai-budget-test",tokenHash=await hash(token),writes=[];
