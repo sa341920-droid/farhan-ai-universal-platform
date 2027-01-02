@@ -1,0 +1,3 @@
+PRAGMA foreign_keys = ON;
+CREATE INDEX IF NOT EXISTS idx_v2_sessions_user_expiry ON v2_sessions(user_id,expires_at);
+UPDATE v2_module_registry SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='ACCOUNT_OWNED_SESSION_CONTROL',test_evidence='Authenticated users can view their own active sessions and revoke another session or all other sessions; ownership is enforced in SQL and current session is protected. UI public/login-session-manager.html; API functions/api/v2/login-session-manager.js; tests scripts/test-login-session-manager.mjs; migration 0165.',updated_at=CURRENT_TIMESTAMP WHERE module_key='login_and_session_manager';
