@@ -17,8 +17,8 @@ CREATE INDEX IF NOT EXISTS idx_v2_workspace_audit_log_action
   ON v2_workspace_audit_log(workspace_id,action,created_at DESC);
 
 UPDATE v2_module_registry
-SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',
+SET status='IN PROGRESS',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',
  database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='IN PROGRESS',
  test_evidence='migrations/0207_workspace_audit_log.sql; functions/_v2/shared.js workspaceAudit; functions/api/v2/audit-log.js; owner/admin-only workspace-scoped history; scripts/test-audit-log.mjs. Historical global audit rows are excluded because they lack a trustworthy workspace key.',
  updated_at=CURRENT_TIMESTAMP
-WHERE module_key='audit_log_manager';
+WHERE module_key='audit_log_viewer';
