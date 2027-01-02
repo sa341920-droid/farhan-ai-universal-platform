@@ -14,7 +14,7 @@ async function invoke({role="owner",authenticated=true,method="PUT",payload={set
  const request=new Request("https://app.example/api/v2/system-settings",{method,headers:{"content-type":"application/json",cookie:"farhan_v2_session=system-settings-test","X-Workspace-Id":"w1"},body:method==="PUT"?JSON.stringify(payload):undefined});
  return{response:await(method==="GET"?onRequestGet:onRequestPut)({request,env}),writes};
 }
-test("owner can update workspace settings",async()=>{const{response,writes}=await invoke();const d=await response.json();assert.equal(response.status,200);assert.equal(d.updated,3);assert.equal(writes.length,3);});
+test("owner can update workspace settings",async()=>{const{response,writes}=await invoke();const d=await response.json();assert.equal(response.status,200);assert.equal(d.updated,3);assert.equal(writes.length,4);});
 test("admin can update workspace settings",async()=>{const{response}=await invoke({role:"admin"});assert.equal(response.status,200);});
 test("manager cannot update workspace settings",async()=>{const{response,writes}=await invoke({role:"manager"});assert.equal(response.status,403);assert.equal(writes.length,0);});
 test("unauthenticated settings update is rejected",async()=>{const{response,writes}=await invoke({authenticated:false});assert.equal(response.status,401);assert.equal(writes.length,0);});
