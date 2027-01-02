@@ -6,3 +6,5 @@ test("closed day rejects further movements",async()=>{const{response,writes}=awa
 test("movement amount must be positive",async()=>{const{response,writes}=await invoke(cash.onRequestPost,{action:"movement",payload:{date:"2027-01-02",movementType:"cash_in",category:"Sale",amount:0}});assert.equal(response.status,400);assert.equal(writes.length,0)});
 test("invalid date is rejected",async()=>{const{response,writes}=await invoke(cash.onRequestPost,{payload:{date:"2027-02-31",openingFloat:0,countedCash:0}});assert.equal(response.status,400);assert.equal(writes.length,0)});
 test("cash movement is workspace scoped",async()=>{const{response,writes}=await invoke(cash.onRequestPost,{role:"editor",action:"movement",payload:{date:"2027-01-02",movementType:"cash_out",category:"Tea",amount:100}});assert.equal(response.status,201);assert.equal(writes[0].args[1],"w1")});
+
+test("viewer cannot add cash movement",async()=>{const{response,writes}=await invoke(cash.onRequestPost,{role:"viewer",action:"movement",payload:{date:"2027-01-02",movementType:"cash_in",category:"Sale",amount:100}});assert.equal(response.status,403);assert.equal(writes.length,0)});
