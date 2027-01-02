@@ -1211,5 +1211,40 @@ try:
     if not appointment_module or appointment_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in appointment_module[1:5]) or not appointment_module[5]:
         raise RuntimeError("Appointment Scheduler implementation evidence missing from registry")
     print("PASS  appointment scheduler enhancement is additive/idempotent; service and staff workspace guards, staff overlap protection and legacy schema preservation verified")
+    # Discussion forum categories, topics and posts are workspace scoped and moderation constrained.
+    forum_migration = (root / "migrations/0131_discussion_forum.sql").read_text(encoding="utf-8")
+    before_forum = tables(v2)
+    v2.executescript(forum_migration)
+    after_forum = tables(v2)
+    v2.executescript(forum_migration)
+    if before_forum == after_forum or after_forum != tables(v2):
+        raise RuntimeError("Discussion forum migration missing tables or is not idempotent")
+    required_category = {"id","workspace_id","name","description","sort_order","status","created_by","created_at","updated_at"}
+    required_topic = {"id","workspace_id","category_id","title","body_text","status","created_by","created_at","updated_at"}
+    required_post = {"id","workspace_id","topic_id","body_text","status","created_by","created_at","updated_at"}
+    if not required_category <= columns(v2,"v2_forum_categories") or not required_topic <= columns(v2,"v2_forum_topics") or not required_post <= columns(v2,"v2_forum_posts"):
+        raise RuntimeError("Discussion forum schema columns missing")
+    v2.execute("INSERT INTO v2_forum_categories(id,workspace_id,name,created_by) VALUES('forum-category-a',?,'General','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_forum_categories(id,workspace_id,name,created_by) VALUES('forum-category-b',?,'General','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_forum_topics(id,workspace_id,category_id,title,body_text,created_by) VALUES('forum-topic-a',?,'forum-category-a','Welcome','Start here','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_forum_posts(id,workspace_id,topic_id,body_text,created_by) VALUES('forum-post-a',?,'forum-topic-a','Hello everyone','test-owner-a')",(owner_a_workspace,))
+    cross_workspace_forum_topic_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_forum_topics(id,workspace_id,category_id,title,body_text,created_by) VALUES('forum-topic-foreign',?,'forum-category-b','Foreign','Body','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_forum_topic_rejected=True
+    if not cross_workspace_forum_topic_rejected:
+        raise RuntimeError("Forum topic trigger accepted category from another workspace")
+    cross_workspace_forum_post_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_forum_posts(id,workspace_id,topic_id,body_text,created_by) VALUES('forum-post-foreign',?,'forum-topic-a','Foreign reply','test-owner-b')",(owner_b_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_forum_post_rejected=True
+    if not cross_workspace_forum_post_rejected:
+        raise RuntimeError("Forum post trigger accepted topic from another workspace")
+    forum_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='discussion_forum'").fetchone()
+    if not forum_module or forum_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in forum_module[1:5]) or not forum_module[5]:
+        raise RuntimeError("Discussion Forum implementation evidence missing from registry")
+    print("PASS  discussion forum migration is additive/idempotent; category/topic workspace guards and registry evidence verified")
 finally:
     v2.close()
