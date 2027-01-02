@@ -7,3 +7,5 @@ test("creator can mark draft proposal sent",async()=>{const{response,writes}=awa
 test("editor cannot accept proposal",async()=>{const{response,writes}=await invoke(proposals.onRequestPatch,{role:"editor",old:{status:"sent",created_by:"u1"},payload:{id:"p1",status:"accepted"}});assert.equal(response.status,403);assert.equal(writes.length,0)});
 test("manager can accept sent proposal",async()=>{const{response,writes}=await invoke(proposals.onRequestPatch,{role:"manager",old:{status:"sent",created_by:"u1"},payload:{id:"p1",status:"accepted"}});assert.equal(response.status,200);assert.equal(writes[0].args[0],"accepted")});
 test("invalid proposal transition rejected",async()=>{const{response,writes}=await invoke(proposals.onRequestPatch,{old:{status:"accepted",created_by:"u1"},payload:{id:"p1",status:"sent"}});assert.equal(response.status,409);assert.equal(writes.length,0)});
+
+test("other editor cannot send a colleague's draft",async()=>{const{response,writes}=await invoke(proposals.onRequestPatch,{role:"editor",old:{status:"draft",created_by:"u2"}});assert.equal(response.status,403);assert.equal(writes.length,0)});
