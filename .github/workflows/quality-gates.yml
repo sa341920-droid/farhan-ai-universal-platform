@@ -37,6 +37,6 @@ jobs:
       - name: Validate SQL migrations on clean SQLite database
         run: python scripts/validate_sql.py
       - name: Test Cloudflare Access authentication and role enforcement
-        run: node --test scripts/test-access-middleware.mjs scripts/test-readonly-schema.mjs scripts/test-workspace-isolation.mjs scripts/test-brand-workspace-authorization.mjs scripts/test-channel-workspace-authorization.mjs scripts/test-channel-schedules.mjs scripts/test-channel-portfolio.mjs scripts/test-niche-management.mjs scripts/test-channel-assignments.mjs scripts/test-creator-channel-permissions.mjs scripts/test-creator-asset-permissions.mjs
+        run: node --test scripts/test-control-plane.mjs scripts/test-access-middleware.mjs scripts/test-readonly-schema.mjs scripts/test-workspace-isolation.mjs scripts/test-brand-workspace-authorization.mjs scripts/test-channel-workspace-authorization.mjs scripts/test-channel-schedules.mjs scripts/test-channel-portfolio.mjs scripts/test-niche-management.mjs scripts/test-channel-assignments.mjs scripts/test-creator-channel-permissions.mjs scripts/test-creator-asset-permissions.mjs
       - name: Run all module tests and 200-module registry audit
         run: npm test
