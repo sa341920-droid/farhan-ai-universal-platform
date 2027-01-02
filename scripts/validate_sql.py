@@ -696,5 +696,45 @@ try:
     if not event_module or event_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in event_module[1:5]) or not event_module[5]:
         raise RuntimeError("Event Manager implementation evidence missing from registry")
     print("PASS  event manager migration is additive/idempotent; published registration, capacity guard, workspace isolation and registry evidence verified")
+    # Quiz builder enforces workspace course ownership, question ordering and valid answer structures.
+    quizzes_migration = (root / "migrations/0115_quiz_assessment_builder.sql").read_text(encoding="utf-8")
+    before_quizzes = tables(v2)
+    v2.executescript(quizzes_migration)
+    after_quizzes = tables(v2)
+    v2.executescript(quizzes_migration)
+    if before_quizzes == after_quizzes or after_quizzes != tables(v2):
+        raise RuntimeError("Quiz builder migration missing tables or is not idempotent")
+    required_quiz = {"id","workspace_id","course_id","title","description","status","pass_percent","created_by","created_at","updated_at"}
+    required_question = {"id","workspace_id","quiz_id","question_number","question_type","prompt","options_json","correct_answer","points","created_by","created_at","updated_at"}
+    if not required_quiz <= columns(v2,"v2_course_quizzes") or not required_question <= columns(v2,"v2_quiz_questions"):
+        raise RuntimeError("Quiz builder schema columns missing")
+    v2.execute("INSERT INTO v2_course_quizzes(id,workspace_id,course_id,title,created_by) VALUES('quiz-a',?,'course-a','Quiz A','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_course_quizzes(id,workspace_id,course_id,title,created_by) VALUES('quiz-b',?,'course-b','Quiz B','test-owner-b')",(owner_b_workspace,))
+    v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-a',?,'quiz-a',1,'multiple_choice','Question','["A","B"]','A','test-owner-a')",(owner_a_workspace,))
+    duplicate_question_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-duplicate',?,'quiz-a',1,'true_false','Duplicate','["True","False"]','True','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        duplicate_question_rejected=True
+    if not duplicate_question_rejected:
+        raise RuntimeError("Duplicate quiz question number was not rejected")
+    cross_workspace_question_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-foreign',?,'quiz-b',1,'true_false','Foreign','["True","False"]','True','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        cross_workspace_question_rejected=True
+    if not cross_workspace_question_rejected:
+        raise RuntimeError("Quiz question trigger accepted quiz from another workspace")
+    invalid_question_type_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_quiz_questions(id,workspace_id,quiz_id,question_number,question_type,prompt,options_json,correct_answer,created_by) VALUES('question-invalid',?,'quiz-a',2,'essay','Invalid','[]','Answer','test-owner-a')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        invalid_question_type_rejected=True
+    if not invalid_question_type_rejected:
+        raise RuntimeError("Quiz question type CHECK constraint did not reject invalid type")
+    quiz_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='quiz_and_assessment_builder'").fetchone()
+    if not quiz_module or quiz_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in quiz_module[1:5]) or not quiz_module[5]:
+        raise RuntimeError("Quiz Builder implementation evidence missing from registry")
+    print("PASS  quiz builder migration is additive/idempotent; question ordering, workspace isolation, type constraints and registry evidence verified")
 finally:
     v2.close()
