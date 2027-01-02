@@ -48,6 +48,23 @@ BEGIN
   SELECT capacity FROM v2_events e WHERE e.id=NEW.event_id AND e.workspace_id=NEW.workspace_id
  ) THEN RAISE(ABORT,'event capacity reached') END;
 END;
+CREATE TRIGGER IF NOT EXISTS trg_v2_event_registration_update_guard
+BEFORE UPDATE OF status ON v2_event_registrations
+WHEN NEW.status='registered' AND OLD.status<>'registered'
+BEGIN
+ SELECT CASE WHEN NOT EXISTS(
+  SELECT 1 FROM v2_events e
+  WHERE e.id=NEW.event_id AND e.workspace_id=NEW.workspace_id AND e.status='published'
+ ) THEN RAISE(ABORT,'event must be published in workspace before registration') END;
+ SELECT CASE WHEN (
+  SELECT capacity FROM v2_events e WHERE e.id=NEW.event_id AND e.workspace_id=NEW.workspace_id
+ ) IS NOT NULL AND (
+  SELECT COUNT(*) FROM v2_event_registrations r
+  WHERE r.event_id=NEW.event_id AND r.workspace_id=NEW.workspace_id AND r.status='registered' AND r.id<>OLD.id
+ ) >= (
+  SELECT capacity FROM v2_events e WHERE e.id=NEW.event_id AND e.workspace_id=NEW.workspace_id
+ ) THEN RAISE(ABORT,'event capacity reached') END;
+END;
 UPDATE v2_module_registry
  SET status='IMPLEMENTED',frontend_status='IMPLEMENTED',backend_status='IMPLEMENTED',
  database_status='IMPLEMENTED',permission_status='IMPLEMENTED',integration_status='BLOCKED',
