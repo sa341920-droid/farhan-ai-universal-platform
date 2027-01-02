@@ -1280,5 +1280,39 @@ try:
     if not freelance_module or freelance_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in freelance_module[1:5]) or not freelance_module[5]:
         raise RuntimeError("Freelance Job Manager implementation evidence missing from registry")
     print("PASS  freelance job manager migration is additive/idempotent; open-job and workspace guards verified")
+    # Message inbox threads, recipients and messages enforce active workspace membership.
+    inbox_migration = (root / "migrations/0133_message_inbox.sql").read_text(encoding="utf-8")
+    before_inbox = tables(v2)
+    v2.executescript(inbox_migration)
+    after_inbox = tables(v2)
+    v2.executescript(inbox_migration)
+    if before_inbox == after_inbox or after_inbox != tables(v2):
+        raise RuntimeError("Message inbox migration missing tables or is not idempotent")
+    required_thread = {"id","workspace_id","subject","status","created_by","created_at","updated_at"}
+    required_recipient = {"id","workspace_id","thread_id","user_id","last_read_at","created_at"}
+    required_message = {"id","workspace_id","thread_id","sender_user_id","body_text","created_at"}
+    if not required_thread <= columns(v2,"v2_inbox_threads") or not required_recipient <= columns(v2,"v2_inbox_recipients") or not required_message <= columns(v2,"v2_inbox_messages"):
+        raise RuntimeError("Message inbox schema columns missing")
+    v2.execute("INSERT INTO v2_inbox_threads(id,workspace_id,subject,created_by) VALUES('inbox-thread-a',?,'Project update','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_inbox_recipients(id,workspace_id,thread_id,user_id) VALUES('inbox-recipient-a',?,'inbox-thread-a','test-owner-a')",(owner_a_workspace,))
+    v2.execute("INSERT INTO v2_inbox_messages(id,workspace_id,thread_id,sender_user_id,body_text) VALUES('inbox-message-a',?,'inbox-thread-a','test-owner-a','Hello')",(owner_a_workspace,))
+    foreign_inbox_recipient_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_inbox_recipients(id,workspace_id,thread_id,user_id) VALUES('inbox-recipient-foreign',?,'inbox-thread-a','test-owner-b')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        foreign_inbox_recipient_rejected=True
+    if not foreign_inbox_recipient_rejected:
+        raise RuntimeError("Inbox recipient trigger accepted user outside workspace")
+    foreign_inbox_message_rejected=False
+    try:
+        v2.execute("INSERT INTO v2_inbox_messages(id,workspace_id,thread_id,sender_user_id,body_text) VALUES('inbox-message-foreign',?,'inbox-thread-a','test-owner-b','Unauthorized')",(owner_a_workspace,))
+    except sqlite3.IntegrityError:
+        foreign_inbox_message_rejected=True
+    if not foreign_inbox_message_rejected:
+        raise RuntimeError("Inbox message trigger accepted non-recipient sender")
+    inbox_module=v2.execute("SELECT status,frontend_status,backend_status,database_status,permission_status,test_evidence FROM v2_module_registry WHERE module_key='message_inbox'").fetchone()
+    if not inbox_module or inbox_module[0]!="IMPLEMENTED" or any(value!="IMPLEMENTED" for value in inbox_module[1:5]) or not inbox_module[5]:
+        raise RuntimeError("Message Inbox implementation evidence missing from registry")
+    print("PASS  message inbox migration is additive/idempotent; recipient/sender workspace guards and registry evidence verified")
 finally:
     v2.close()
