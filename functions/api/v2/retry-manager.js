@@ -1,4 +1,4 @@
-import {json,fail,body,id,requireUser,requireWorkspace,requireWorkspacePermission,requireFeature,audit} from "../../_v2/shared.js";
+import {json,fail,body,id,requireUser,requireWorkspace,requireWorkspacePermission,requireFeature,audit,workspaceAudit} from "../../_v2/shared.js";
 
 const ADMIN_ROLES=new Set(["owner","admin"]);
 const SOURCE_TYPES=new Set(["scheduled_task","event_trigger","webhook"]);
@@ -23,7 +23,7 @@ export async function onRequestPost({request,env}){
   const attempt=Math.min(maxAttempts,Math.max(1,Number.isInteger(data.attempt_number)?data.attempt_number:1));
   const failureId=id(),code=String(data.error_code||"").slice(0,80),message=String(data.error_message||"").slice(0,1000);
   await env.DB.prepare("INSERT INTO v2_automation_failures(id,workspace_id,source_type,source_id,attempt_number,max_attempts,error_code,error_message,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(failureId,ctx.workspaceId,data.source_type,data.source_id.trim().slice(0,120),attempt,maxAttempts,code,message,ctx.user.id).run();
-  await audit(env,ctx.user.id,"automation_failure_recorded","automation_failure",failureId);
+  await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"automation_failure_recorded","automation_failure",failureId);
   return json({ok:true,id:failureId,status:"failed"});
  }
  if(data.action==="schedule_retry"){
@@ -39,7 +39,7 @@ export async function onRequestPost({request,env}){
   const delaySeconds=Math.min(3600,60*Math.pow(2,row.attempt_number-1));
   const retryAt=new Date(Date.now()+delaySeconds*1000).toISOString();
   await env.DB.prepare("UPDATE v2_automation_failures SET status='retry_queued',retry_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND workspace_id=? AND status='failed'").bind(retryAt,data.id,ctx.workspaceId).run();
-  await audit(env,ctx.user.id,"automation_retry_queued","automation_failure",data.id);
+  await workspaceAudit(env,ctx.workspaceId,ctx.user.id,"automation_retry_queued","automation_failure",data.id);
   return json({ok:true,id:data.id,status:"retry_queued",retry_at:retryAt,execution:"dispatcher_not_configured"});
  }
  return fail("Unsupported action. Use record_failure or schedule_retry.",400);
